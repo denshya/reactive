@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
     "target": "ESNext",
-    "useDefineForClassFields": false,
+    "useDefineForClassFields": true,
     "lib": [
       "DOM",
       "DOM.Iterable",
@@ -21,7 +21,7 @@
       "vite/client"
     ],
     "verbatimModuleSyntax": false,
-    "experimentalDecorators": true,
+    "experimentalDecorators": false,
     "forceConsistentCasingInFileNames": true,
     "esModuleInterop": true,
     /* Bundler mode */

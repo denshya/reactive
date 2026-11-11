@@ -5,6 +5,8 @@ Signal-based Reactive Data Modeling and Management.
 This is a Reactivity Primitives Library, a uniform system that tries to comprehend industry standards.
 It supports two kind of `Signal`s ([`EventSignal`](https://github.com/FrameMuse/event-signal) and [`ClosureSignal`](https://github.com/FrameMuse/closure-signal)), gives utils to ease reactivity rather than piping.
 
+It also ships a state-management layer on top of those primitives. `StateReducer` and `StateRecord` keep the same signals, but they make every change go through an action. See [State Management](#state-management).
+
 <p align="center">
   <a href="https://www.npmjs.com/package/@denshya/reactive">
     <img src="https://img.shields.io/npm/v/@denshya/reactive?color=007ec6" />
@@ -363,6 +365,152 @@ subscription.unsubscribe()
 However, this library handles multiple variations of subscriptions/unsubscribe if it's reasonable.
 e.g. `State.subscribe(signalLike, () => {...})` will return `subscription` just like in the example above,
 even if `signalLike.subscribe` returns different one.
+
+## State Management
+
+`State` is a signal. It holds a value and tells subscribers when the value changes. That is still the core of the library, and every state primitive here is built on it.
+
+The library also grew a higher layer. Two classes answer a question the primitives leave open: who may change a value, and why. `StateReducer` makes every change an action. `StateRecord` makes state a class with named fields and actions. Both stay signal-based. `subscribe`, `select`, `State.batch` and `State.capture` work on them unchanged.
+
+The shift is deliberate. A signal describes how a value flows. A state container describes how a value may change. A raw `State` has a public `set`, so any code can write it. A reducer or a record puts that power behind an action. Changes become traceable, and the shape of the state becomes explicit.
+
+> [!Note]
+> `State` remains the right primitive for small, local values. Reach for the state layer when a value has rules, several writers, or a shape worth naming.
+
+### `StateReducer`
+
+An action-driven state. It owns one value and changes it only by folding an action through `reduce`. There is no public `set`.
+
+```ts
+import { StateReducer } from "@denshya/reactive"
+
+type CounterAction = { type: "increment" } | { type: "add", amount: number }
+
+const counter = new StateReducer<number, CounterAction>((state, action) => {
+  if (action.type === "increment") return state + 1
+  return state + action.amount
+}, 0)
+
+counter.dispatch({ type: "increment" }) // 1
+counter.dispatch({ type: "add", amount: 5 }) // 6
+counter.get() // 6
+```
+
+`dispatch` returns the next state. State subscribers hear about a change only when the new state differs from the old one. Action listeners hear about every dispatch, including a dispatch that left the state equal. This keeps an action log complete while the view stays quiet.
+
+```ts
+counter.onAction(action => console.log(action)) // Every action.
+counter.subscribe(state => console.log(state)) // Only real changes.
+```
+
+Use `select` to derive a value and `readonly` to hand a consumer a view without `dispatch`. Pass `equals` to define a custom notion of equality:
+
+```ts
+const shape = new StateReducer(
+  (state, action: { x: number, y: number }) => action,
+  { x: 0, y: 0 },
+  { equals: (previous, next) => previous.x === next.x && previous.y === next.y }
+)
+```
+
+Batching applies here too. Several dispatches inside `State.batch` notify once with the final state.
+
+#### Handler maps
+
+Most reducers are a switch over `action.type`. `StateReducer.fromHandlers` turns that switch into a map:
+
+```ts
+type CounterAction = { type: "increment" } | { type: "add", amount: number }
+
+const counter = StateReducer.fromHandlers<number, CounterAction>(0, {
+  increment: state => state + 1,
+  add: (state, action) => state + action.amount
+})
+```
+
+Each key is an `action.type` string. The matching handler receives the narrowed action. An unknown type returns the current state and notifies nobody.
+
+#### Mutation style
+
+Not every reducer reads well as a pure return. `StateReducer.fromProduce` passes a draft to a producer, and the producer may write to it:
+
+```ts
+type TodoAction = { type: "add", title: string } | { type: "clear" }
+
+const todos = StateReducer.fromProduce<string[], TodoAction>([], (draft, action) => {
+  if (action.type === "add") draft.push(action.title)
+  else draft.length = 0
+})
+
+todos.dispatch({ type: "add", title: "Write docs" })
+todos.get() // ["Write docs"]
+```
+
+The producer can also return the next state. `undefined` keeps the draft. The draft is a shallow copy, so top-level writes do not touch the previous state. The draft shares nested objects and arrays with the previous state. Replace them instead of changing them in place, or return a new state.
+
+### `StateRecord`
+
+A class whose fields carry state and whose methods carry actions. The class itself defines the shape. No separate schema, no `valueOf` hook.
+
+```ts
+import { StateRecord, local, action } from "@denshya/reactive"
+
+class Counter extends StateRecord {
+  @local accessor count = 0
+  @local accessor label: string = "counter"
+
+  @action increment() {
+    this.count++
+    this.label = "incremented"
+    return this.count
+  }
+}
+
+const counter = new Counter()
+counter.increment()
+counter.get() // { count: 1, label: "incremented" }
+```
+
+`@local` registers a field. Reads return plain values. Writes notify the record and the field. Registered fields appear in `get()`, `toJSON` and `set()`.
+
+`@action` runs the method body in one `State.batch` and then reports the call to `onAction`. Several field writes inside a method notify once.
+
+```ts
+counter.subscribe(state => console.log(state)) // The whole record, minus methods.
+counter.$.count.subscribe(count => console.log(count)) // One field.
+counter.onAction(action => console.log(action)) // { name: "increment", args: [] }
+```
+
+`set` accepts a partial snapshot or a function from the current snapshot:
+
+```ts
+counter.set({ count: 10 })
+counter.set(state => ({ count: state.count + 1 }))
+```
+
+`$` gives per-field observables. A write through `$` goes back into the record, so there is one source of truth. `readonly` gives a view without `set` or actions.
+
+```ts
+counter.$.count.set(4)
+counter.$.count.set(current => current + 1)
+```
+
+Serialization follows the same shape:
+
+```ts
+JSON.stringify(counter) // { "count": 4, "label": "incremented" }
+const restored = Counter.fromJSON({ count: 7 })
+```
+
+`fromJSON` calls `new this()`, then applies the data. A record with required constructor arguments needs another path.
+
+#### Decorators
+
+`@local` and `@action` follow the standard decorator proposal, which needs `experimentalDecorators: false` and `useDefineForClassFields: true`.
+
+`@local accessor count = 0` is the efficient form. The accessor lives on the prototype, so the record does not define one per instance. `@local count = 0` also works. It installs an own accessor after field initialization.
+
+Both decorators still accept the legacy `(prototype, key, descriptor)` signature. That keeps older code working. Prefer the standard form for new code.
 
 ## Other Primitives
 
