@@ -142,102 +142,13 @@ function localLegacy(target: object, key: string | symbol): void {
 }
 
 /**
- * Register a field on a record. Reads are plain values, writes notify the
- * record and the field. The field is part of the snapshot and survives
- * `toJSON` / `fromJSON`.
- *
- * Standard decorators accept both `@local accessor value = 0` and
- * `@local value = 0`. The legacy signature is supported too.
- *
- * @example
- * ```ts
- * class Counter extends StateRecord {
- *   @local accessor count = 0
- * }
- * ```
- */
-export function local<This extends StateRecord, T>(
-  target: ClassAccessorDecoratorTarget<This, T>,
-  context: ClassAccessorDecoratorContext<This, T>
-): ClassAccessorDecoratorResult<This, T>
-export function local<This extends StateRecord, T>(
-  value: undefined,
-  context: ClassFieldDecoratorContext<This, T>
-): void | ((initialValue: T) => T)
-export function local(target: object, key: string | symbol): void
-export function local(...args: unknown[]): unknown {
-  const context = args[1]
-  if (isStandardContext(context)) {
-    if (context.kind === "accessor") {
-      return localAccessor(args[0] as ClassAccessorDecoratorTarget<StateRecord, unknown>, context as ClassAccessorDecoratorContext<StateRecord, unknown>)
-    }
-    if (context.kind === "field") {
-      return localField(args[0] as undefined, context as ClassFieldDecoratorContext<StateRecord, unknown>)
-    }
-
-    throw new TypeError("@local can only decorate a field or an accessor")
-  }
-
-  return localLegacy(args[0] as object, args[1] as string | symbol)
-}
-
-/**
- * Mark a method as an action. The method body runs inside one batch, so several
- * field writes notify once, and every call is reported through `onAction`.
- *
- * @example
- * ```ts
- * class Counter extends StateRecord {
- *   @local accessor count = 0
- *
- *   @action increment() {
- *     this.count++
- *   }
- * }
- * ```
- */
-export function action<This extends StateRecord, Args extends unknown[], Result>(
-  value: (this: This, ...args: Args) => Result,
-  context: ClassMethodDecoratorContext<This, (this: This, ...args: Args) => Result>
-): (this: This, ...args: Args) => Result
-export function action(target: object, key: string | symbol, descriptor: PropertyDescriptor): PropertyDescriptor
-export function action(...args: unknown[]): unknown {
-  const context = args[1]
-  if (isStandardContext(context)) {
-    if (context.kind !== "method") throw new TypeError("@action can only decorate a method")
-
-    const original = args[0] as (...args: unknown[]) => unknown
-    const name = context.name
-
-    return function (this: StateRecord, ...callArgs: unknown[]): unknown {
-      const result = State.batch(() => original.apply(this, callArgs))
-      this.emitAction({ name, args: callArgs })
-      return result
-    }
-  }
-
-  const descriptor = args[2] as PropertyDescriptor
-  const original = descriptor.value as (...args: unknown[]) => unknown
-  const key = args[1] as string | symbol
-
-  descriptor.value = function (this: StateRecord, ...callArgs: unknown[]): unknown {
-    const result = State.batch(() => original.apply(this, callArgs))
-    this.emitAction({ name: key, args: callArgs })
-    return result
-  }
-
-  return descriptor
-}
-
-
-/**
  * A state container with colocated actions, in the shape of a Zustand store but
  * defined by a class.
  *
  * Fields carry state. Methods carry actions. `set` is the reducer surface:
  * it accepts a partial snapshot or a function from the current snapshot to the
- * next partial. `@action` wraps a method in one batch and reports it through
- * `onAction`.
+ * next partial. `@StateRecord.action` wraps a method in one batch and reports it
+ * through `onAction`.
  *
  * Unlike Zustand's `getState`, the snapshot contains only fields. Actions live
  * on the prototype, so they are never serialized and cannot be overwritten by
@@ -246,9 +157,9 @@ export function action(...args: unknown[]): unknown {
  * @example
  * ```ts
  * class Counter extends StateRecord {
- *   @local accessor count = 0
+ *   @StateRecord.local accessor count = 0
  *
- *   @action increment() {
+ *   @StateRecord.action increment() {
  *     this.count++
  *     return this.count
  *   }
@@ -389,5 +300,95 @@ export class StateRecord {
     const record = new this()
     record.set(data)
     return record
+  }
+}
+
+export namespace StateRecord {
+  /**
+   * Register a field on a record. Reads are plain values, writes notify the
+   * record and the field. The field is part of the snapshot and survives
+   * `toJSON` / `fromJSON`.
+   *
+   * Standard decorators accept both `@StateRecord.local accessor value = 0` and
+   * `@StateRecord.local value = 0`. The legacy signature is supported too.
+   *
+   * @example
+   * ```ts
+   * class Counter extends StateRecord {
+   *   @StateRecord.local accessor count = 0
+   * }
+   * ```
+   */
+  export function local<This extends StateRecord, T>(
+    target: ClassAccessorDecoratorTarget<This, T>,
+    context: ClassAccessorDecoratorContext<This, T>
+  ): ClassAccessorDecoratorResult<This, T>
+  export function local<This extends StateRecord, T>(
+    value: undefined,
+    context: ClassFieldDecoratorContext<This, T>
+  ): void | ((initialValue: T) => T)
+  export function local(target: object, key: string | symbol): void
+  export function local(...args: unknown[]): unknown {
+    const context = args[1]
+    if (isStandardContext(context)) {
+      if (context.kind === "accessor") {
+        return localAccessor(args[0] as ClassAccessorDecoratorTarget<StateRecord, unknown>, context as ClassAccessorDecoratorContext<StateRecord, unknown>)
+      }
+      if (context.kind === "field") {
+        return localField(args[0] as undefined, context as ClassFieldDecoratorContext<StateRecord, unknown>)
+      }
+
+      throw new TypeError("@StateRecord.local can only decorate a field or an accessor")
+    }
+
+    return localLegacy(args[0] as object, args[1] as string | symbol)
+  }
+
+  /**
+   * Mark a method as an action. The method body runs inside one batch, so several
+   * field writes notify once, and every call is reported through `onAction`.
+   *
+   * @example
+   * ```ts
+   * class Counter extends StateRecord {
+   *   @StateRecord.local accessor count = 0
+   *
+   *   @StateRecord.action increment() {
+   *     this.count++
+   *   }
+   * }
+   * ```
+   */
+  export function action<This extends StateRecord, Args extends unknown[], Result>(
+    value: (this: This, ...args: Args) => Result,
+    context: ClassMethodDecoratorContext<This, (this: This, ...args: Args) => Result>
+  ): (this: This, ...args: Args) => Result
+  export function action(target: object, key: string | symbol, descriptor: PropertyDescriptor): PropertyDescriptor
+  export function action(...args: unknown[]): unknown {
+    const context = args[1]
+    if (isStandardContext(context)) {
+      if (context.kind !== "method") throw new TypeError("@StateRecord.action can only decorate a method")
+
+      const original = args[0] as (...args: unknown[]) => unknown
+      const name = context.name
+
+      return function (this: StateRecord, ...callArgs: unknown[]): unknown {
+        const result = State.batch(() => original.apply(this, callArgs))
+        this.emitAction({ name, args: callArgs })
+        return result
+      }
+    }
+
+    const descriptor = args[2] as PropertyDescriptor
+    const original = descriptor.value as (...args: unknown[]) => unknown
+    const key = args[1] as string | symbol
+
+    descriptor.value = function (this: StateRecord, ...callArgs: unknown[]): unknown {
+      const result = State.batch(() => original.apply(this, callArgs))
+      this.emitAction({ name: key, args: callArgs })
+      return result
+    }
+
+    return descriptor
   }
 }

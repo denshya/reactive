@@ -1,34 +1,34 @@
 import { describe, expect, it } from "bun:test"
 
 import { State } from "../state/State"
-import { StateRecord, action, local, type StateRecordAction } from "../state/StateRecord"
+import { StateRecord, type StateRecordAction } from "../state/StateRecord"
 
 
 class Counter extends StateRecord {
-  @local accessor count = 0
-  @local accessor label: string = "counter"
+  @StateRecord.local accessor count = 0
+  @StateRecord.local accessor label: string = "counter"
 
-  @action increment() {
+  @StateRecord.action increment() {
     this.count++
     this.label = "incremented"
     return this.count
   }
 
-  @action add(amount: number) {
+  @StateRecord.action add(amount: number) {
     this.count += amount
   }
 }
 
 class Plain extends StateRecord {
-  @local count = 0
+  @StateRecord.local count = 0
 }
 
 class Named extends StateRecord {
-  @local accessor name = "unnamed"
+  @StateRecord.local accessor name = "unnamed"
 }
 
 class Aged extends Named {
-  @local accessor age = 1
+  @StateRecord.local accessor age = 1
 }
 
 class Legacy extends StateRecord {
@@ -41,8 +41,8 @@ class Legacy extends StateRecord {
 
   increment() { this.count++ }
 }
-local(Legacy.prototype, "count")
-Object.defineProperty(Legacy.prototype, "increment", action(Legacy.prototype, "increment", Object.getOwnPropertyDescriptor(Legacy.prototype, "increment")!))
+StateRecord.local(Legacy.prototype, "count")
+Object.defineProperty(Legacy.prototype, "increment", StateRecord.action(Legacy.prototype, "increment", Object.getOwnPropertyDescriptor(Legacy.prototype, "increment")!))
 
 
 describe("StateRecord", () => {
