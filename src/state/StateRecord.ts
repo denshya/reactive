@@ -190,6 +190,25 @@ export class StateRecord {
   get current(): StateRecordSnapshot<this> { return this.get() }
 
   /**
+   * Reads the whole record and tracks every field in the current
+   * `State.capture`, same as `Signal.use`.
+   */
+  use(): StateRecordSnapshot<this> {
+    const snapshot: Record<PropertyKey, unknown> = {}
+    for (const key of fieldsOf(this)) snapshot[key] = this.fieldState(key).use()
+
+    return snapshot as StateRecordSnapshot<this>
+  }
+
+  /**
+   * Creates a derived state from the snapshot. Tracks every field, so a change
+   * to any field updates the result. Use `$` for a single field.
+   */
+  select<U>(selector: (state: StateRecordSnapshot<this>) => U): State<U> {
+    return State.capture(() => selector(this.use()))
+  }
+
+  /**
    * Applies a partial snapshot or a reducer function, then notifies once.
    *
    * @example

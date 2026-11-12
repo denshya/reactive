@@ -194,6 +194,27 @@ describe("StateRecord", () => {
     expect(doubled.get()).toBe(6)
   })
 
+  it("tracks the whole record through use", () => {
+    const counter = new Counter()
+    const doubled = State.capture(() => counter.use().count * 2)
+
+    counter.count = 3
+
+    expect(doubled.get()).toBe(6)
+  })
+
+  it("derives state with select", () => {
+    const counter = new Counter()
+    const doubled = counter.select(state => state.count * 2)
+    const values: number[] = []
+
+    doubled.subscribe(value => values.push(value))
+    counter.count = 3
+
+    expect(doubled.get()).toBe(6)
+    expect(values).toEqual([6])
+  })
+
   it("supports Symbol.subscribe", () => {
     const counter = new Counter()
     const values: unknown[] = []

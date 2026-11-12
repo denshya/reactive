@@ -492,6 +492,13 @@ counter.set(state => ({ count: state.count + 1 }))
 
 `$` gives per-field observables. A write through `$` goes back into the record, so there is one source of truth. `readonly` gives a view without `set` or actions.
 
+`use` reads the whole record inside `State.capture` and tracks every field. `select` derives a value from the snapshot:
+
+```ts
+const doubled = counter.select(state => state.count * 2)
+const alsoDoubled = State.capture(() => counter.use().count * 2)
+```
+
 ```ts
 counter.$.count.set(4)
 counter.$.count.set(current => current + 1)

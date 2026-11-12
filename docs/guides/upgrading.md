@@ -11,7 +11,9 @@ sidebar_position: 4
 `StateReducer` and `StateRecord` are new. Nothing existing changed for code that does not use them.
 
 ```ts
-import { StateReducer, StateRecord, local, action } from "@denshya/reactive"
+import { StateReducer, StateRecord } from "@denshya/reactive"
+
+const { local, action } = StateRecord
 ```
 
 See [State Reducer](./../state-management/reducer.md) and [State Record](./../state-management/record.md).

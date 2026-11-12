@@ -7,7 +7,9 @@ sidebar_position: 2
 A class whose fields carry state and whose methods carry actions. The class itself defines the shape. No separate schema, no `valueOf` hook.
 
 ```ts
-import { StateRecord, local, action } from "@denshya/reactive"
+import { StateRecord } from "@denshya/reactive"
+
+const { local, action } = StateRecord
 
 class Counter extends StateRecord {
   @local accessor count = 0
@@ -65,6 +67,13 @@ counter.$.count.set(4)
 counter.$.count.set(current => current + 1)
 ```
 
+`use` reads the whole record inside `State.capture` and tracks every field. `select` derives a value from the snapshot:
+
+```ts
+const doubled = counter.select(state => state.count * 2)
+const alsoDoubled = State.capture(() => counter.use().count * 2)
+```
+
 ## Set
 
 `set` accepts a partial snapshot or a function from the current snapshot:
@@ -102,7 +111,7 @@ const restored = Counter.fromJSON({ count: 7 })
 
 `fromJSON` calls `new this()`, then applies the data. A record with required constructor arguments needs another path.
 
-Fields also participate in `State.capture`. A capture that calls `record.$.count.use()` subscribes to that field.
+Fields also participate in `State.capture`. A capture that calls `record.$.count.use()` subscribes to that field. Use `record.use()` to track every field.
 
 ## Decorators
 
@@ -167,6 +176,8 @@ Legacy support keeps older code working. Prefer the standard form for new code.
 class StateRecord {
   get(): StateRecordSnapshot<this>
   get current(): StateRecordSnapshot<this>
+  use(): StateRecordSnapshot<this>
+  select<U>(selector: (state: StateRecordSnapshot<this>) => U): State<U>
   set(patch: StateRecordPatch<this>): void
   subscribe(listener: (value: StateRecordSnapshot<this>) => void, options?: ObservableOptions): Unsubscribe
   onAction(listener: (action: StateRecordAction) => void, options?: ObservableOptions): Unsubscribe

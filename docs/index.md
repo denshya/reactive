@@ -42,7 +42,9 @@ blog.user.$.name.set("you")
 ```
 
 ```ts
-import { StateReducer, StateRecord, local, action } from "@denshya/reactive"
+import { StateReducer, StateRecord } from "@denshya/reactive"
+
+const { local, action } = StateRecord
 
 const counter = StateReducer.fromHandlers<number, { type: "increment" }>(0, {
   increment: state => state + 1
