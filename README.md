@@ -1,11 +1,12 @@
 # Reactive
 
-Signal-based Reactive Data Modeling and Management.
+All-around state engine with signals and fine-grained updates.
 
-This is a Reactivity Primitives Library, a uniform system that tries to comprehend industry standards.
-It supports two kind of `Signal`s ([`EventSignal`](https://github.com/FrameMuse/event-signal) and [`ClosureSignal`](https://github.com/FrameMuse/closure-signal)), gives utils to ease reactivity rather than piping.
+One small package for every kind of state. A signal stores a value. A derived value follows it. A record gives state a shape. A reducer gives every change an action. All of them share one subscription model, so learning one teaches you the rest.
 
-It also ships a state-management layer on top of those primitives. `StateReducer` and `StateRecord` keep the same signals, but they make every change go through an action. See [State Management](#state-management).
+Framework agnostic, typed end to end, and small enough to use for a single field.
+
+Under the hood it supports two kinds of `Signal` ([`EventSignal`](https://github.com/FrameMuse/event-signal) and [`ClosureSignal`](https://github.com/FrameMuse/closure-signal)), and utils that make reactivity easier rather than piping. The state-management layer is described in [State Management](#state-management).
 
 <p align="center">
   <a href="https://www.npmjs.com/package/@denshya/reactive">
@@ -368,9 +369,9 @@ even if `signalLike.subscribe` returns different one.
 
 ## State Management
 
-`State` is a signal. It holds a value and tells subscribers when the value changes. That is still the core of the library, and every state primitive here is built on it.
+`State` is the core primitive. It holds a value and tells subscribers when the value changes. Every state primitive here is built on it.
 
-The library also grew a higher layer. Two classes answer a question the primitives leave open: who may change a value, and why. `StateReducer` makes every change an action. `StateRecord` makes state a class with named fields and actions. Both stay signal-based. `subscribe`, `select`, `State.batch` and `State.capture` work on them unchanged.
+The state layer answers a question the primitives leave open: who may change a value, and why. `StateReducer` makes every change an action. `StateRecord` makes state a class with named fields and actions. Both stay signal-based. `subscribe`, `to`, `State.batch` and `State.capture` work on them unchanged.
 
 The shift is deliberate. A signal describes how a value flows. A state container describes how a value may change. A raw `State` has a public `set`, so any code can write it. A reducer or a record puts that power behind an action. Changes become traceable, and the shape of the state becomes explicit.
 
@@ -403,7 +404,7 @@ counter.onAction(action => console.log(action)) // Every action.
 counter.subscribe(state => console.log(state)) // Only real changes.
 ```
 
-Use `select` to derive a value and `readonly` to hand a consumer a view without `dispatch`. Pass `equals` to define a custom notion of equality:
+Use `to` to derive a value and `readonly` to hand a consumer a view without `dispatch`. Pass `equals` to define a custom notion of equality:
 
 ```ts
 const shape = new StateReducer(
@@ -473,6 +474,8 @@ counter.increment()
 counter.get() // { count: 1, label: "incremented" }
 ```
 
+The decorator names are generic, so destructuring them keeps decorator lines short. `local` and `action` are the same functions as `StateRecord.local` and `StateRecord.action`.
+
 `StateRecord.local` registers a field. Reads return plain values. Writes notify the record and the field. Registered fields appear in `get()`, `toJSON` and `set()`.
 
 `StateRecord.action` runs the method body in one `State.batch` and then reports the call to `onAction`. Several field writes inside a method notify once.
@@ -492,10 +495,10 @@ counter.set(state => ({ count: state.count + 1 }))
 
 `$` gives per-field observables. A write through `$` goes back into the record, so there is one source of truth. `readonly` gives a view without `set` or actions.
 
-`use` reads the whole record inside `State.capture` and tracks every field. `select` derives a value from the snapshot:
+`use` reads the whole record inside `State.capture` and tracks every field. `to` derives a value from the snapshot:
 
 ```ts
-const doubled = counter.select(state => state.count * 2)
+const doubled = counter.to(state => state.count * 2)
 const alsoDoubled = State.capture(() => counter.use().count * 2)
 ```
 

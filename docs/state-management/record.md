@@ -67,10 +67,10 @@ counter.$.count.set(4)
 counter.$.count.set(current => current + 1)
 ```
 
-`use` reads the whole record inside `State.capture` and tracks every field. `select` derives a value from the snapshot:
+`use` reads the whole record inside `State.capture` and tracks every field. `to` derives a value from the snapshot:
 
 ```ts
-const doubled = counter.select(state => state.count * 2)
+const doubled = counter.to(state => state.count * 2)
 const alsoDoubled = State.capture(() => counter.use().count * 2)
 ```
 
@@ -177,7 +177,7 @@ class StateRecord {
   get(): StateRecordSnapshot<this>
   get current(): StateRecordSnapshot<this>
   use(): StateRecordSnapshot<this>
-  select<U>(selector: (state: StateRecordSnapshot<this>) => U): State<U>
+  to<U>(predicate: (state: StateRecordSnapshot<this>) => U): State<U>
   set(patch: StateRecordPatch<this>): void
   subscribe(listener: (value: StateRecordSnapshot<this>) => void, options?: ObservableOptions): Unsubscribe
   onAction(listener: (action: StateRecordAction) => void, options?: ObservableOptions): Unsubscribe

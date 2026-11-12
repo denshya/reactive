@@ -66,14 +66,14 @@ const shape = new StateReducer(
 
 Equal transitions still reach `onAction` listeners.
 
-## Select and readonly
+## `to` and readonly
 
 ```ts
-const doubled = counter.select(value => value * 2)
+const doubled = counter.to(value => value * 2)
 const publicView = counter.readonly
 ```
 
-`select` derives a value with the same lazy rules as `State.to`. `readonly` gives a consumer `get` and `subscribe` without `dispatch`.
+`to` derives a value with the same lazy rules as `State.to`. `readonly` gives a consumer `get` and `subscribe` without `dispatch`.
 
 ## Handler maps
 
@@ -131,7 +131,7 @@ class StateReducer<S, A = void> {
   dispatch(action: A): S
   get(): S
   get current(): S
-  select<U>(selector: (state: S) => U): State<U>
+  to<U>(predicate: (state: S) => U): State<U>
   subscribe(listener: (value: S) => void, options?: ObservableOptions): Unsubscribe
   onAction(listener: (action: A) => void, options?: ObservableOptions): Unsubscribe
   get readonly(): AccessorGet<S> & Subscriptable<S>

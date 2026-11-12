@@ -203,9 +203,9 @@ describe("StateRecord", () => {
     expect(doubled.get()).toBe(6)
   })
 
-  it("derives state with select", () => {
+  it("derives state with to", () => {
     const counter = new Counter()
-    const doubled = counter.select(state => state.count * 2)
+    const doubled = counter.to(state => state.count * 2)
     const values: number[] = []
 
     doubled.subscribe(value => values.push(value))

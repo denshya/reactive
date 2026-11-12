@@ -91,8 +91,8 @@ export class StateReducer<S, A = void> implements AccessorGet<S>, Observable<S>,
    * Creates a derived state from the current state, same as `State.to`.
    * The derivation detaches from this reducer when its last observer leaves.
    */
-  select<U>(selector: (state: S) => U): State<U> {
-    return this.state.to(selector)
+  to<U>(predicate: (state: S) => U): State<U> {
+    return this.state.to(predicate)
   }
 
   subscribe(listener: (value: S) => void, options?: ObservableOptions): Unsubscribe {

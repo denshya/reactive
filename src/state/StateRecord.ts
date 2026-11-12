@@ -204,8 +204,8 @@ export class StateRecord {
    * Creates a derived state from the snapshot. Tracks every field, so a change
    * to any field updates the result. Use `$` for a single field.
    */
-  select<U>(selector: (state: StateRecordSnapshot<this>) => U): State<U> {
-    return State.capture(() => selector(this.use()))
+  to<U>(predicate: (state: StateRecordSnapshot<this>) => U): State<U> {
+    return State.capture(() => predicate(this.use()))
   }
 
   /**

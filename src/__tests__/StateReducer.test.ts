@@ -102,9 +102,9 @@ describe("StateReducer", () => {
     expect(values).toEqual([2])
   })
 
-  it("creates a derived state with select", () => {
+  it("creates a derived state with to", () => {
     const counter = createCounter()
-    const doubled = counter.select(value => value * 2)
+    const doubled = counter.to(value => value * 2)
     const values: number[] = []
 
     doubled.subscribe(value => values.push(value))
