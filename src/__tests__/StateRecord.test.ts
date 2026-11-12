@@ -4,31 +4,34 @@ import { State } from "../state/State"
 import { StateRecord, type StateRecordAction } from "../state/StateRecord"
 
 
-class Counter extends StateRecord {
-  @StateRecord.local accessor count = 0
-  @StateRecord.local accessor label: string = "counter"
+const { local, action } = StateRecord
 
-  @StateRecord.action increment() {
+
+class Counter extends StateRecord {
+  @local accessor count = 0
+  @local accessor label: string = "counter"
+
+  @action increment() {
     this.count++
     this.label = "incremented"
     return this.count
   }
 
-  @StateRecord.action add(amount: number) {
+  @action add(amount: number) {
     this.count += amount
   }
 }
 
 class Plain extends StateRecord {
-  @StateRecord.local count = 0
+  @local count = 0
 }
 
 class Named extends StateRecord {
-  @StateRecord.local accessor name = "unnamed"
+  @local accessor name = "unnamed"
 }
 
 class Aged extends Named {
-  @StateRecord.local accessor age = 1
+  @local accessor age = 1
 }
 
 class Legacy extends StateRecord {

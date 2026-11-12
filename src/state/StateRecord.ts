@@ -156,10 +156,12 @@ function localLegacy(target: object, key: string | symbol): void {
  *
  * @example
  * ```ts
- * class Counter extends StateRecord {
- *   @StateRecord.local accessor count = 0
+ * const { local, action } = StateRecord
  *
- *   @StateRecord.action increment() {
+ * class Counter extends StateRecord {
+ *   @local accessor count = 0
+ *
+ *   @action increment() {
  *     this.count++
  *     return this.count
  *   }
@@ -309,13 +311,16 @@ export namespace StateRecord {
    * record and the field. The field is part of the snapshot and survives
    * `toJSON` / `fromJSON`.
    *
-   * Standard decorators accept both `@StateRecord.local accessor value = 0` and
-   * `@StateRecord.local value = 0`. The legacy signature is supported too.
+   * Standard decorators accept both `@local accessor value = 0` and
+   * `@local value = 0`. Here `local` is `StateRecord.local`, usually taken by
+   * destructuring. The legacy signature is supported too.
    *
    * @example
    * ```ts
+   * const { local } = StateRecord
+   *
    * class Counter extends StateRecord {
-   *   @StateRecord.local accessor count = 0
+   *   @local accessor count = 0
    * }
    * ```
    */
@@ -350,10 +355,12 @@ export namespace StateRecord {
    *
    * @example
    * ```ts
-   * class Counter extends StateRecord {
-   *   @StateRecord.local accessor count = 0
+   * const { local, action } = StateRecord
    *
-   *   @StateRecord.action increment() {
+   * class Counter extends StateRecord {
+   *   @local accessor count = 0
+   *
+   *   @action increment() {
    *     this.count++
    *   }
    * }

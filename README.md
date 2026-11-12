@@ -455,11 +455,13 @@ A class whose fields carry state and whose methods carry actions. The class itse
 ```ts
 import { StateRecord } from "@denshya/reactive"
 
-class Counter extends StateRecord {
-  @StateRecord.local accessor count = 0
-  @StateRecord.local accessor label: string = "counter"
+const { local, action } = StateRecord
 
-  @StateRecord.action increment() {
+class Counter extends StateRecord {
+  @local accessor count = 0
+  @local accessor label: string = "counter"
+
+  @action increment() {
     this.count++
     this.label = "incremented"
     return this.count
@@ -506,11 +508,22 @@ const restored = Counter.fromJSON({ count: 7 })
 
 #### Decorators
 
-`StateRecord.local` and `StateRecord.action` follow the standard decorator proposal, which needs `experimentalDecorators: false` and `useDefineForClassFields: true`.
+`local` and `action` follow the standard decorator proposal, which needs `experimentalDecorators: false` and `useDefineForClassFields: true`.
 
-`@StateRecord.local accessor count = 0` is the efficient form. The accessor lives on the prototype, so the record does not define one per instance. `@StateRecord.local count = 0` also works. It installs an own accessor after field initialization.
+`@local accessor count = 0` is the efficient form. The accessor lives on the prototype, so the record does not define one per instance. `@local count = 0` also works. It installs an own accessor after field initialization.
 
-Both decorators still accept the legacy `(prototype, key, descriptor)` signature. That keeps older code working. Prefer the standard form for new code.
+Both decorators still accept the legacy `(prototype, key, descriptor)` signature:
+
+```ts
+local(Counter.prototype, "count")
+Object.defineProperty(
+  Counter.prototype,
+  "increment",
+  action(Counter.prototype, "increment", Object.getOwnPropertyDescriptor(Counter.prototype, "increment")!)
+)
+```
+
+Prefer the standard form for new code.
 
 ## Other Primitives
 
