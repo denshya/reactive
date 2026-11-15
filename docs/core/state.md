@@ -128,6 +128,27 @@ const isSame = status.is(otherStatus)
 const isLong = status.is(value => value.length > 4)
 ```
 
+`remap` maps the value through a table of cases. Values with an own entry are replaced. Everything else passes through unchanged. Add `default` to replace the pass-through fallback:
+
+```ts
+const theme = new State<"light" | "dark">("dark")
+const icon = theme.remap({ dark: "lu-sun", default: "lu-moon" })
+
+theme.set("light")
+icon.get() // "lu-moon"
+```
+
+Case values can be plain values, other states or getter functions:
+
+```ts
+const preference = new State<"system" | "light">("system")
+const systemTheme = new State<"light" | "dark">("dark")
+
+const resolved = preference.remap({ system: systemTheme, default: "light" })
+```
+
+`remap` keys are property-key values. Boolean and object states only use `default` or pass through. A literal `"default"` value uses the `default` entry for both its own case and the fallback.
+
 ## Views
 
 `readonly` exposes a read and subscribe pair without `set`:

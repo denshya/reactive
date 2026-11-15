@@ -8,7 +8,19 @@ import { AccessorGet, AccessorSet, AccessorSetAction, Observable, ObservableOpti
 import { isObservableGetter, isObservableLike } from "@/utils"
 import { Ref } from "@/ValueReference"
 
-import { StateOrPlain } from "./State.types"
+import { RemapCases, RemapExact, RemapResult, StateOrPlain } from "./State.types"
+
+
+function isPropertyKey(value: unknown): value is PropertyKey {
+  return typeof value === "string" || typeof value === "number" || typeof value === "symbol"
+}
+
+function readRemapValue(value: unknown): unknown {
+  if (value instanceof Signal) return value.use()
+  if (isObservableGetter(value)) return Signal.use(value)
+
+  return Signal.get(value)
+}
 
 
 export class State<T> extends Signal<T> {
@@ -101,6 +113,44 @@ export class State<T> extends Signal<T> {
     // owned by removed views stop tracking their source instead of leaking.
     fork.setOnEmpty(() => source.unsubscribe())
     return fork
+  }
+
+  /**
+   * Maps the state value through a table of cases.
+   *
+   * Values with an own entry in `cases` are replaced by that entry. If the
+   * table has a `default` entry, it is used for every other value. Without
+   * `default`, unmatched values stay unchanged.
+   *
+   * @example
+   * ```ts
+   * const theme = new State<"light" | "dark">("dark")
+   * const icon = theme.remap({ dark: "lu-sun", default: "lu-moon" })
+   *
+   * theme.set("light")
+   * icon.get() // "lu-moon"
+   * ```
+   */
+  remap<const Cases extends RemapCases<T>>(
+    cases: Cases & RemapExact<T, Cases>,
+  ): State<RemapResult<T, Cases>> {
+    const resolve = () => {
+      const value = this.use()
+      const key = isPropertyKey(value) && Object.hasOwn(cases, value) ? value : "default"
+      if (Object.hasOwn(cases, key) === false) return value
+
+      return readRemapValue((cases as Record<PropertyKey, unknown>)[key])
+    }
+
+    const result = new State<unknown>(undefined)
+    new ClosureCaptor(() => {
+      const next = resolve()
+      if (Object.is(next, result.get())) return
+
+      result.set(next)
+    }).capture()
+
+    return result as never
   }
 
   /**

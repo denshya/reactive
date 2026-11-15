@@ -136,6 +136,105 @@ describe("State", () => {
   })
 })
 
+describe("State.remap", () => {
+  it("keeps unmatched values unchanged", () => {
+    const theme = new State<"light" | "dark">("light")
+    const icon = theme.remap({ dark: "lu-sun" })
+
+    expect(icon.get()).toBe("light")
+    theme.set("dark")
+    expect(icon.get()).toBe("lu-sun")
+  })
+
+  it("uses `default` for unmatched values", () => {
+    const theme = new State<"light" | "dark">("light")
+    const icon = theme.remap({ dark: "lu-sun", default: "lu-moon" })
+
+    expect(icon.get()).toBe("lu-moon")
+    theme.set("dark")
+    expect(icon.get()).toBe("lu-sun")
+  })
+
+  it("tracks reactive case values", () => {
+    const preference = new State<"system" | "dark">("system")
+    const systemTheme = new State<"light" | "dark">("light")
+    const resolved = preference.remap({ system: systemTheme, default: "dark" })
+
+    expect(resolved.get()).toBe("light")
+    systemTheme.set("dark")
+    expect(resolved.get()).toBe("dark")
+  })
+
+  it("tracks only the selected case value", () => {
+    const preference = new State<"system" | "dark">("system")
+    const systemTheme = new State<"light" | "dark">("light")
+    const resolved = preference.remap({ system: systemTheme, default: "dark" })
+    const seen: string[] = []
+
+    resolved.subscribe(value => seen.push(value))
+    systemTheme.set("dark")
+    expect(resolved.get()).toBe("dark")
+
+    preference.set("dark")
+    const calls = seen.length
+    systemTheme.set("light")
+
+    expect(resolved.get()).toBe("dark")
+    expect(seen.length).toBe(calls)
+  })
+
+  it("tracks a reactive default", () => {
+    const fallback = new State("lu-moon")
+    const theme = new State<"light" | "dark">("light")
+    const icon = theme.remap({ dark: "lu-sun", default: fallback })
+
+    expect(icon.get()).toBe("lu-moon")
+    fallback.set("lu-star")
+    expect(icon.get()).toBe("lu-star")
+  })
+
+  it("treats an own `undefined` case as a match", () => {
+    const theme = new State<"light" | "dark">("light")
+    const icon = theme.remap({ light: undefined, default: "lu-moon" })
+
+    expect(icon.get()).toBeUndefined()
+  })
+
+  it("ignores inherited properties", () => {
+    const value = new State<string>("toString")
+    const mapped = value.remap({})
+
+    expect(mapped.get()).toBe("toString")
+  })
+
+  it("calls function case values as getters", () => {
+    const theme = new State<"light" | "dark">("light")
+    const icon = theme.remap({ light: () => "lu-sun", default: "lu-moon" })
+
+    expect(icon.get()).toBe("lu-sun")
+  })
+
+  it("does not notify when the resolved value is unchanged", () => {
+    const theme = new State<"light" | "dark">("light")
+    const icon = theme.remap({ dark: "lu-moon", default: "lu-moon" })
+    let calls = 0
+
+    icon.subscribe(() => calls++)
+    theme.set("dark")
+
+    expect(calls).toBe(0)
+  })
+
+  it("uses `default` as both the `default` case and the fallback", () => {
+    const theme = new State<"default" | "dark">("dark")
+    const icon = theme.remap({ default: "lu-moon", dark: "lu-sun" })
+
+    expect(icon.get()).toBe("lu-sun")
+    theme.set("default")
+    expect(icon.get()).toBe("lu-moon")
+  })
+})
+
 describe("State.to detachment", () => {
 	it("detaches a fork from its source when its last subscriber leaves", () => {
 		const source = new State(1)
