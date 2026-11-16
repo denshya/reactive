@@ -95,10 +95,10 @@ export class StateReducer<S, A = void> implements AccessorGet<S>, Observable<S>,
     return this.state.to(predicate)
   }
 
-  subscribe(listener: (value: S) => void, options?: ObservableOptions): Unsubscribe {
+  subscribe(listener: (value: S) => void, options?: ObservableOptions | { readonly signal: AbortSignal }): Unsubscribe {
     return this.state.subscribe(listener, options)
   }
-  [Symbol.subscribe](listener: (value: S) => void, options?: ObservableOptions): Unsubscribe {
+  [Symbol.subscribe](listener: (value: S) => void, options?: ObservableOptions | { readonly signal: AbortSignal }): Unsubscribe {
     return this.subscribe(listener, options)
   }
 

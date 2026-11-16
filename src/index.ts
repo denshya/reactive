@@ -2,6 +2,7 @@ import "./globals"
 
 export * from "./state/State"
 export * from "./state/State.types"
+export * from "./state/AsyncOperation"
 export * from "./state/StateArray"
 export * from "./state/StateReconciler"
 export * from "./state/StateReducer"

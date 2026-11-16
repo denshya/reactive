@@ -1,8 +1,9 @@
 import { Emitter } from "@/Emitter"
-import { EventSignal } from "@/signal/EventSignal"
 import { Subscriptable } from "@/types"
 
-export class StateFSM<T extends keyof never> extends EventSignal<T> {
+import { State } from "./State"
+
+export class StateFSM<T extends keyof never> extends State<T> {
   private readonly events = new Emitter<Record<T, void>>()
   when(state: T): Subscriptable<void> { return this.events.when(state) }
 

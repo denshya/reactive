@@ -1,6 +1,7 @@
 import { Primitive } from "type-fest"
 
 import { ExtractGetable, ObservableGetter } from "@/Flow"
+import { currentOwnerSignal, ownedBy as createOwnership } from "@/ownership"
 import createReactiveSelector, { ReactiveSelector } from "@/ReactiveAccessor"
 import { ClosureCaptor } from "@/signal/ClosureSignal"
 import { Signal } from "@/signal/Signal"
@@ -24,10 +25,16 @@ function readRemapValue(value: unknown): unknown {
 
 
 export class State<T> extends Signal<T> {
-  /** Subscribes to updates and immediately calls the `callback`. */
-  subscribeImmediate(callback: (value: T) => void, options?: ObservableOptions): Unsubscribe {
-    if (!options?.signal?.aborted) callback(this.value)
+  /** Subscribes to updates and calls the `callback` with the current value. */
+  subscribeAndRun(callback: (value: T) => void, options?: ObservableOptions | { readonly signal: AbortSignal }): Unsubscribe {
+    const signal = options?.signal ?? currentOwnerSignal()
+    if (signal?.aborted !== true) callback(this.get())
+
     return this.subscribe(callback, options)
+  }
+  /** @deprecated Use `subscribeAndRun`. */
+  subscribeImmediate(callback: (value: T) => void, options?: ObservableOptions | { readonly signal: AbortSignal }): Unsubscribe {
+    return this.subscribeAndRun(callback, options)
   }
 
   /**
@@ -202,7 +209,7 @@ export class State<T> extends Signal<T> {
     return State.combine([this, arg1], (value, arg1) => value === arg1).readonly
   }
 
-  get readonly(): AccessorGet<T> & Subscriptable<T> {
+  get readonly(): StateReadonly<T> {
     return { get: this.get.bind(this), subscribe: this.subscribe.bind(this) }
   }
   get writeonly(): AccessorSet<T> {
@@ -224,11 +231,15 @@ export class State<T> extends Signal<T> {
   }
 }
 
+/** Read-only view of a state. */
+export type StateReadonly<T> = Pick<State<T>, "get" | "subscribe">
+
 export namespace State {
-  export function subscribeImmediate(value: unknown, callback: (value: unknown) => void, options?: ObservableOptions): Unsubscribe {
+  export function subscribeAndRun(value: unknown, callback: (value: unknown) => void, options?: ObservableOptions | { readonly signal: AbortSignal }): Unsubscribe {
     const result = State.subscribe(value, callback, options)
 
-    if (options?.signal?.aborted) return result
+    const signal = options?.signal ?? currentOwnerSignal()
+    if (signal?.aborted) return result
 
     const unwrappedValue = State.get(value)
     if (unwrappedValue === value && unwrappedValue instanceof Object && isObservableLike(unwrappedValue)) {
@@ -237,6 +248,15 @@ export namespace State {
 
     callback(unwrappedValue)
     return result
+  }
+  /** @deprecated Use `subscribeAndRun`. */
+  export function subscribeImmediate(value: unknown, callback: (value: unknown) => void, options?: ObservableOptions | { readonly signal: AbortSignal }): Unsubscribe {
+    return subscribeAndRun(value, callback, options)
+  }
+
+  /** Sets the ambient subscription owner for the current synchronous scope. */
+  export function ownedBy(owner: { readonly signal: AbortSignal }): Disposable {
+    return createOwnership(owner)
   }
 
   /**
@@ -248,12 +268,18 @@ export namespace State {
    * ```
    * `state4` only updates from `state1` and `state2`.
    */
-  export function capture<T>(closure: () => T): State<T> {
-    const signal = new State<T>(null as never) // Assume it will be actually initiated before first get.
-    const signalClosure = () => signal.set(closure())
+  export function capture<T>(closure: () => T, owner?: { readonly signal: AbortSignal }): State<T> {
+    const state = new State<T>(null as never) // Assume it will be actually initiated before first get.
+    const captor = new ClosureCaptor(() => state.set(closure()))
+    captor.capture()
 
-    new ClosureCaptor(signalClosure).capture()
-    return signal
+    const ownerSignal = owner?.signal ?? currentOwnerSignal()
+    if (ownerSignal != null) {
+      if (ownerSignal.aborted) ClosureCaptor.dispose(captor)
+      else ownerSignal.addEventListener("abort", () => ClosureCaptor.dispose(captor), { once: true })
+    }
+
+    return state
   }
 
   /** Takes Signal-like values, transforms (by `predicate`) and reduces them to the one. */

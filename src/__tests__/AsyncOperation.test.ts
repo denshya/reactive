@@ -1,0 +1,176 @@
+import { describe, expect, it } from "bun:test"
+
+import { AsyncOperation, OperationCancelledError } from "../state/AsyncOperation"
+
+
+describe("AsyncOperation", () => {
+  it("moves through pending to success", async () => {
+    const operation = new AsyncOperation<number>()
+    const result = Promise.withResolvers<number>()
+
+    expect(operation.status.get()).toBe("idle")
+
+    const running = operation.run(() => result.promise)
+    expect(operation.status.get()).toBe("pending")
+
+    result.resolve(42)
+    await expect(running).resolves.toBe(42)
+
+    expect(operation.status.get()).toBe("success")
+    expect(operation.data.get()).toBe(42)
+    expect(operation.error.get()).toBeNull()
+  })
+
+  it("moves through pending to error", async () => {
+    const operation = new AsyncOperation<number>()
+    const reason = new Error("failed")
+
+    await expect(operation.run(async () => {
+      throw reason
+    })).rejects.toBe(reason)
+
+    expect(operation.status.get()).toBe("error")
+    expect(operation.error.get()).toBe(reason)
+  })
+
+  it("handles a task that throws synchronously and can run again", async () => {
+    const operation = new AsyncOperation<number>()
+    const reason = new Error("sync failure")
+
+    await expect(operation.run(() => {
+      throw reason
+    })).rejects.toBe(reason)
+
+    expect(operation.status.get()).toBe("error")
+
+    await expect(operation.run(async () => 1)).resolves.toBe(1)
+    expect(operation.status.get()).toBe("success")
+  })
+
+  it("cancels the active run with the given reason", async () => {
+    const operation = new AsyncOperation<number>()
+    const result = Promise.withResolvers<number>()
+    const reason = new Error("stop")
+
+    const running = operation.run(() => result.promise)
+    const rejection = running.catch(error => error)
+
+    operation.cancel(reason)
+
+    await expect(rejection).resolves.toBe(reason)
+    expect(operation.status.get()).toBe("idle")
+    expect(operation.error.get()).toBeNull()
+  })
+
+  it("replaces the active run by default", async () => {
+    const operation = new AsyncOperation<number>()
+    const first = Promise.withResolvers<number>()
+    const second = Promise.withResolvers<number>()
+    let calls = 0
+
+    const firstRun = operation.run(() => {
+      calls++
+      return first.promise
+    })
+    const firstRejection = firstRun.catch(error => error)
+
+    const secondRun = operation.run(() => {
+      calls++
+      return second.promise
+    })
+
+    expect(calls).toBe(2)
+    await expect(firstRejection).resolves.toBeInstanceOf(OperationCancelledError)
+
+    second.resolve(2)
+    await expect(secondRun).resolves.toBe(2)
+    expect(operation.data.get()).toBe(2)
+
+    first.resolve(1)
+    await Promise.resolve()
+    expect(operation.data.get()).toBe(2)
+  })
+
+  it("joins the active run when replace is false", async () => {
+    const operation = new AsyncOperation<number>()
+    const result = Promise.withResolvers<number>()
+    let calls = 0
+
+    const first = operation.run(() => {
+      calls++
+      return result.promise
+    }, { replace: false })
+
+    const second = operation.run(() => {
+      calls++
+      return result.promise
+    }, { replace: false })
+
+    expect(calls).toBe(1)
+    expect(second).toBe(first)
+
+    result.resolve(5)
+    await expect(first).resolves.toBe(5)
+  })
+
+  it("keeps previous data on error by default", async () => {
+    const operation = new AsyncOperation<number>()
+
+    await operation.run(async () => 1)
+    await expect(operation.run(async () => {
+      throw new Error("failed")
+    })).rejects.toThrow("failed")
+
+    expect(operation.data.get()).toBe(1)
+    expect(operation.status.get()).toBe("error")
+  })
+
+  it("clears previous data when keepData is false", async () => {
+    const operation = new AsyncOperation<number>()
+
+    await operation.run(async () => 1)
+    await expect(operation.run(async () => {
+      throw new Error("failed")
+    }, { keepData: false })).rejects.toThrow("failed")
+
+    expect(operation.data.get()).toBeUndefined()
+    expect(operation.status.get()).toBe("error")
+  })
+
+  it("disposes the active run and rejects future runs", async () => {
+    const operation = new AsyncOperation<number>()
+    const result = Promise.withResolvers<number>()
+    const running = operation.run(() => result.promise)
+    const rejection = running.catch(error => error)
+
+    operation.dispose()
+
+    await expect(rejection).resolves.toBeInstanceOf(OperationCancelledError)
+    await expect(operation.run(async () => 1)).rejects.toBeInstanceOf(OperationCancelledError)
+    operation.dispose()
+  })
+
+  it("exposes status as a state machine", async () => {
+    const operation = new AsyncOperation<number>()
+    const pending = operation.status.is("pending")
+
+    expect(pending.get()).toBe(false)
+
+    await operation.run(async () => 1)
+
+    expect(pending.get()).toBe(false)
+    expect(operation.status.get()).toBe("success")
+    expect(operation.status.remap({ success: "done", default: "other" }).get()).toBe("done")
+  })
+
+  it("resets data, error and status", async () => {
+    const operation = new AsyncOperation<number>()
+
+    await operation.run(async () => 1)
+    operation.reset()
+
+    expect(operation.status.get()).toBe("idle")
+    expect(operation.data.get()).toBeUndefined()
+    expect(operation.error.get()).toBeNull()
+  })
+})

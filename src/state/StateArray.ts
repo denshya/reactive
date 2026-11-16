@@ -105,17 +105,17 @@ export class StateArray<T> extends Signal<T[]> implements Iterable<T> {
 }
 
 export namespace StateArray {
-  export function from<T>(init: ReactiveSource<T[] | null | undefined>): StateArray<T> {
+  export function from<T>(init: ReactiveSource<T[] | null | undefined>, owner?: { readonly signal: AbortSignal }): StateArray<T> {
     const state = new StateArray(Signal.get(init) ?? [])
-    Signal.subscribe(init, value => state.set(value ?? []))
+    Signal.subscribe(init, value => state.set(value ?? []), owner)
     return state
   }
-  export function fromAsync<T>(init: ReactiveSource<Promise<T[]>>): StateArray<T> {
+  export function fromAsync<T>(init: ReactiveSource<Promise<T[]>>, owner?: { readonly signal: AbortSignal }): StateArray<T> {
     const state = new StateArray<T>()
 
-    State.subscribeImmediate(init, value => {
+    State.subscribeAndRun(init, value => {
       Promise.resolve(value).then(x => state.set((x as any) ?? []))
-    })
+    }, owner)
 
     return state
   }
