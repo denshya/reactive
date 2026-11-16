@@ -4,17 +4,52 @@ sidebar_position: 5
 
 # Ownership and async operations
 
-These notes cover the subscription ownership and async operation APIs added to `@denshya/reactive`.
+A subscription is a resource. It stays active until you release it. If a component creates a subscription and never releases it, the subscription can keep old state alive after the component is gone.
 
-Examples use these declarations:
+This guide shows how to tie subscriptions and async work to an owner. The examples assume `State`, `StateFSM`, `AsyncOperation` and `Tama` are imported.
+
+## Own a subscription with a signal
+
+Any subscription can take an owner with a `signal`.
 
 ```ts
-import { AsyncOperation, State, StateFSM } from "@denshya/reactive"
-import Tama from "@denshya/tama"
+const counter = new State(0)
+const controller = new AbortController()
 
+counter.subscribe(value => {
+  console.log(value)
+}, { signal: controller.signal })
+
+counter.set(1) // Logs 1.
+controller.abort()
+counter.set(2) // No log.
+```
+
+The owner is anything with a `signal`. When that signal aborts, the subscription releases itself.
+
+Inside a Tama component, `this.disposal` already has a signal.
+
+```ts
+type Theme = "light" | "dark"
+const theme = new State<Theme>("light")
+
+function applyTheme(next: Theme): void {
+  document.documentElement.dataset.theme = next
+}
+
+function ThemeRoot(this: Tama.Component) {
+  theme.subscribeAndRun(applyTheme, this.disposal)
+
+  return <div>...</div>
+}
+```
+
+## Set an ambient owner
+
+A setup block often creates several subscriptions. Passing the owner to each call is noisy. `State.ownedBy` sets the owner for the block.
+
+```ts
 type Language = "en" | "ru"
-type Issue = { id: number; title: string }
-
 const language = new State<Language>("en")
 
 function applyDocumentLanguage(next: Language): void {
@@ -24,32 +59,7 @@ function applyDocumentLanguage(next: Language): void {
 function persistLanguage(next: Language): void {
   localStorage.setItem("language", next)
 }
-```
 
-## Subscription ownership
-
-`subscribe` accepts an owner with a `signal`:
-
-```ts
-const controller = new AbortController()
-const state = new State(0)
-
-state.subscribe(value => {
-  console.log(value)
-}, { signal: controller.signal })
-
-state.set(1)
-controller.abort()
-state.set(2) // Not delivered.
-```
-
-An explicit owner wins over an ambient owner.
-
-## Ambient ownership
-
-`State.ownedBy` sets the owner for subscriptions created inside a synchronous block:
-
-```ts
 function LanguageRoot(this: Tama.Component) {
   using _ = State.ownedBy(this.disposal)
 
@@ -60,19 +70,27 @@ function LanguageRoot(this: Tama.Component) {
 }
 ```
 
-`State.ownedBy` does not unsubscribe anything. It only sets the current owner. The owner signal performs cleanup later.
+`using` ends the collection scope. It does not cancel the subscriptions. `this.disposal` cancels them when the component leaves.
 
 The effective owner is:
 
-1. Explicit `options.signal`.
-2. Ambient owner from `State.ownedBy`.
+1. An explicit `options.signal`.
+2. The ambient owner from `State.ownedBy`.
 3. No owner.
 
-Keep ambient ownership to synchronous setup. Subscriptions created in timers or promises need an explicit owner.
+Keep ambient ownership to synchronous setup. A subscription created later needs an explicit owner.
 
-## Captures and collections
+```ts
+const controller = new AbortController()
 
-`State.capture` accepts an owner:
+setTimeout(() => {
+  language.subscribe(persistLanguage, { signal: controller.signal })
+})
+```
+
+## Capture derived state
+
+`State.capture` records every `use()` call in a closure. The result updates when a dependency changes. An owner stops the capture when the component leaves.
 
 ```ts
 type Task = { status: "open" | "done" }
@@ -89,27 +107,57 @@ function TaskList(this: Tama.Component) {
 
 `StateArray.from` and `StateArray.fromAsync` accept the same owner.
 
-## `subscribeAndRun`
+## Run with the current value
 
-`subscribeImmediate` is renamed to `subscribeAndRun`:
+A common pattern is to apply the current value and then subscribe to future values.
 
 ```ts
-language.subscribeAndRun(applyDocumentLanguage, this.disposal)
+theme.subscribe(applyTheme)
+applyTheme(theme.get())
 ```
 
-The callback runs with the current value, then on updates. `subscribeImmediate` remains as a deprecated alias.
+`subscribeAndRun` does both in one call.
 
-## `StateReadonly`
+```ts
+function ThemeRoot(this: Tama.Component) {
+  theme.subscribeAndRun(applyTheme, this.disposal)
 
-`StateReadonly<T>` keeps the read surface:
+  return <div>...</div>
+}
+```
+
+The callback runs with the current value, then on every update.
+
+Older code may use `subscribeImmediate`. It is a deprecated alias for `subscribeAndRun`.
+
+## Keep writes behind a read-only boundary
+
+`StateReadonly<T>` is the read surface of a state.
 
 ```ts
 type StateReadonly<T> = Pick<State<T>, "get" | "subscribe">
 ```
 
-Use it when a component may observe state but must not write it.
+A writable `State<T>` is assignable to `StateReadonly<T>`. Use the read-only type when a component may observe state but must not write it.
 
 ```tsx
+function LanguageSwitcher(props: { language: State<Language> }) {
+  return (
+    <select
+      value={props.language.to(String)}
+      on={{
+        change: (event: Event) => {
+          const select = event.currentTarget as HTMLSelectElement
+          props.language.set(select.value as Language)
+        },
+      }}
+    >
+      <option value="en">English</option>
+      <option value="ru">Русский</option>
+    </select>
+  )
+}
+
 function LanguageBadge(this: Tama.Component, props: { language: StateReadonly<Language> }) {
   const label = new State("")
 
@@ -117,38 +165,68 @@ function LanguageBadge(this: Tama.Component, props: { language: StateReadonly<La
     label.set(next === "en" ? "English" : "Русский")
   }, { signal: this.disposal.signal })
 
+  // props.language.set("ru") // Type error: `set` is not on StateReadonly.
   return <span>{label}</span>
 }
 ```
 
-A writable `State<T>` is assignable to `StateReadonly<T>`.
+The owner decides which interface each component receives.
 
-## `StateFSM`
+```tsx
+function LanguagePanel(this: Tama.Component) {
+  const language = new State<Language>("en")
 
-`StateFSM` now extends `State`:
+  return (
+    <div>
+      <LanguageSwitcher language={language}/>
+      <LanguageBadge language={language}/>
+    </div>
+  )
+}
+```
+
+## Model exclusive states with `StateFSM`
+
+Use `StateFSM` when only one state can be active.
 
 ```ts
 const status = new StateFSM<"idle" | "pending" | "success" | "error">("idle")
+```
 
+`when` is an event. It runs when the state machine enters a state.
+
+```ts
 status.when("pending").subscribe(() => {
-  console.log("entered pending")
-})
-
-const pending = status.is("pending")
-const label = status.remap({
-  idle: "Ready",
-  pending: "Saving…",
-  default: "Done",
+  console.log("Entered pending.")
 })
 ```
 
-`when` is still an event. `is` returns a read-only boolean observable. `to` and `remap` come from `State`.
-
-## `AsyncOperation`
-
-`AsyncOperation` owns one async operation.
+`is` returns a read-only boolean observable.
 
 ```ts
+const pending = status.is("pending")
+```
+
+`remap` maps each state to a view value.
+
+```ts
+const label = status.remap({
+  idle: "Ready",
+  pending: "Saving…",
+  success: "Saved",
+  error: "Retry",
+})
+```
+
+Do not create separate `pending`, `success` and `error` states. `status` is the source for all three.
+
+## Track one async operation
+
+`AsyncOperation` tracks one piece of async work.
+
+```ts
+type Issue = { id: number; title: string }
+
 async function saveIssue(id: number, signal: AbortSignal): Promise<Issue> {
   const response = await fetch(`/api/issues/${id}`, { method: "PUT", signal })
   return response.json()
@@ -158,16 +236,16 @@ const save = new AsyncOperation<Issue>()
 const issue = await save.run(signal => saveIssue(1, signal))
 ```
 
-Sources:
+It exposes three sources:
 
-- `status`: `idle | pending | success | error`
-- `data`: last successful result
-- `error`: last failure
+- `status`: `idle`, `pending`, `success` or `error`
+- `data`: the last successful result
+- `error`: the last failure
 
-There are no separate `pending`, `success` or `failure` states. Use `status.is("pending")` when a boolean is needed.
+Use `status.is(...)` when you need a boolean and `status.remap(...)` when you need a view value.
 
 ```ts
-const label = save.status.remap({
+const saveLabel = save.status.remap({
   idle: "Save",
   pending: "Saving…",
   success: "Saved",
@@ -175,7 +253,7 @@ const label = save.status.remap({
 })
 ```
 
-Cancellation takes an `Error`:
+Cancellation takes an `Error`.
 
 ```ts
 save.cancel(new Error("User left the page"))
@@ -198,16 +276,12 @@ function SaveButton(this: Tama.Component) {
 
 There is no `Symbol.asyncDispose`. There is no asynchronous resource to release.
 
-## Tests
+## Rules of thumb
 
-The implementation is covered by:
-
-- `src/__tests__/Ownership.test.ts`
-- `src/__tests__/AsyncOperation.test.ts`
-- `src/__tests__/StateFSM.test.ts`
-
-Run:
-
-```sh
-bun test
-```
+- Give every long-lived subscription an owner.
+- Use `State.ownedBy` for setup blocks with several subscriptions.
+- Keep ambient ownership synchronous.
+- Use `StateReadonly` at component boundaries.
+- Derive booleans from `StateFSM` status instead of storing duplicates.
+- Use `AsyncOperation` for one-off async work.
+- Attach async operations to `this.disposal` or call `dispose`.
