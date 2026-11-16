@@ -10,6 +10,8 @@ An async operation has a lifecycle. It starts idle, becomes pending, and ends in
 
 ## Run one operation
 
+Pass the task factory to the constructor.
+
 ```ts
 type Issue = { id: number; title: string }
 
@@ -22,19 +24,44 @@ async function saveIssue(id: number, signal: AbortSignal): Promise<Issue> {
   return response.json()
 }
 
-const save = new AsyncOperation<Issue>()
-const issue = await save.run(signal => saveIssue(1, signal))
+const save = new AsyncOperation<Issue>(signal => saveIssue(1, signal))
+const issue = await save.run()
 ```
 
-`run` receives an `AbortSignal`. Pass it to `fetch` or any API that supports cancellation.
+The factory receives an `AbortSignal`. Pass it to `fetch` or any API that supports cancellation.
+
+`run` also accepts a factory. It overrides the constructor factory for that run.
+
+```ts
+const issue = await save.run(signal => saveIssue(2, signal))
+```
 
 An `AsyncOperation` exposes three sources:
 
 - `status`: `idle`, `pending`, `success` or `error`
-- `data`: the last successful result
+- `data`: the result of the current or last completed run
 - `error`: the last failure
 
 There are no separate `pending`, `success` or `failure` states. `status` is the source for all of them.
+
+## Every run starts fresh
+
+`run` clears `data` and `error` before it starts. It sets `status` to `pending`.
+
+```ts
+await save.run()
+
+const issue = save.data.get()
+```
+
+A new run also replaces the active run.
+
+```ts
+const first = save.run(signal => saveIssue(1, signal))
+const second = save.run(signal => saveIssue(2, signal))
+
+// `first` rejects with an OperationCancelledError.
+```
 
 ## Derive UI values
 
@@ -62,11 +89,7 @@ const issue = save.data.get()
 const error = save.error.get()
 ```
 
-`data` keeps the last successful result. A failed run does not clear it by default. Pass `keepData: false` when a failure should clear the old result.
-
-```ts
-await save.run(signal => saveIssue(1, signal), { keepData: false })
-```
+`data` is cleared at the start of every run. A failed run leaves `data` undefined and stores the failure in `error`.
 
 ## Cancel a run
 
@@ -76,49 +99,31 @@ Cancellation takes an `Error`.
 save.cancel(new Error("User left the page"))
 ```
 
-The active promise rejects with that reason. `status` returns to `idle`. `data` is kept. `error` is cleared.
-
-## Replace or join a run
-
-By default, a new run replaces the active one.
-
-```ts
-const first = save.run(signal => saveIssue(1, signal))
-const second = save.run(signal => saveIssue(2, signal))
-
-// `first` rejects with an OperationCancelledError.
-```
-
-Pass `replace: false` to join the active run instead.
-
-```ts
-const first = save.run(signal => saveIssue(1, signal))
-const second = save.run(signal => saveIssue(2, signal), { replace: false })
-
-// `second` is the same promise as `first`.
-```
+The active promise rejects with that reason. `status` returns to `idle`. `error` is cleared.
 
 ## Dispose
 
-`dispose` is synchronous and idempotent. It cancels the active run and prevents future runs. It does not clear `data` or `error`.
+`dispose` is synchronous and idempotent. It cancels the active run and prevents future runs.
 
 ```ts
-async function saveOnce(): Promise<Issue> {
-  using operation = new AsyncOperation<Issue>()
+const operation = new AsyncOperation<Issue>(signal => saveIssue(1, signal))
 
-  return operation.run(signal => saveIssue(1, signal))
+try {
+  await operation.run()
+} finally {
+  operation.dispose()
 }
 ```
 
-The operation disposes at the end of the function. If you attach it to a longer-lived owner, call `dispose` when that owner ends.
-
-There is no `Symbol.asyncDispose`. There is no asynchronous resource to release.
+Call `dispose` when the owner of the operation ends. `AsyncOperation` does not implement `Disposable`, so there is no `using` form.
 
 ## Rules of thumb
 
 - Use one `AsyncOperation` per user action.
+- Pass the task factory to the constructor when it is stable.
+- Pass a factory to `run` when it changes per call.
 - Use `status.is(...)` instead of storing duplicate booleans.
 - Use `status.remap(...)` for labels and view values.
 - Pass the provided signal to the underlying request.
 - Call `cancel` with an `Error`.
-- Dispose the operation when its owner ends.
+- Call `dispose` when the owner ends.

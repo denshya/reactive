@@ -47,6 +47,27 @@ describe("AsyncOperation", () => {
     expect(operation.status.get()).toBe("success")
   })
 
+  it("uses the constructor factory", async () => {
+    const operation = new AsyncOperation<number>(async () => 1)
+
+    await expect(operation.run()).resolves.toBe(1)
+    expect(operation.data.get()).toBe(1)
+  })
+
+  it("lets a run factory override the constructor factory", async () => {
+    const operation = new AsyncOperation<number>(async () => 1)
+
+    await expect(operation.run(async () => 2)).resolves.toBe(2)
+    expect(operation.data.get()).toBe(2)
+  })
+
+  it("requires a task when neither factory is provided", async () => {
+    const operation = new AsyncOperation<number>()
+
+    await expect(operation.run()).rejects.toThrow("requires a task")
+    expect(operation.status.get()).toBe("idle")
+  })
+
   it("cancels the active run with the given reason", async () => {
     const operation = new AsyncOperation<number>()
     const result = Promise.withResolvers<number>()
@@ -62,7 +83,7 @@ describe("AsyncOperation", () => {
     expect(operation.error.get()).toBeNull()
   })
 
-  it("replaces the active run by default", async () => {
+  it("replaces the active run", async () => {
     const operation = new AsyncOperation<number>()
     const first = Promise.withResolvers<number>()
     const second = Promise.withResolvers<number>()
@@ -91,47 +112,30 @@ describe("AsyncOperation", () => {
     expect(operation.data.get()).toBe(2)
   })
 
-  it("joins the active run when replace is false", async () => {
+  it("resets data and error at the start of every run", async () => {
     const operation = new AsyncOperation<number>()
+
+    await operation.run(async () => 1)
+    expect(operation.data.get()).toBe(1)
+
     const result = Promise.withResolvers<number>()
-    let calls = 0
+    const running = operation.run(() => result.promise)
 
-    const first = operation.run(() => {
-      calls++
-      return result.promise
-    }, { replace: false })
+    expect(operation.data.get()).toBeUndefined()
+    expect(operation.error.get()).toBeNull()
+    expect(operation.status.get()).toBe("pending")
 
-    const second = operation.run(() => {
-      calls++
-      return result.promise
-    }, { replace: false })
-
-    expect(calls).toBe(1)
-    expect(second).toBe(first)
-
-    result.resolve(5)
-    await expect(first).resolves.toBe(5)
+    result.resolve(2)
+    await expect(running).resolves.toBe(2)
   })
 
-  it("keeps previous data on error by default", async () => {
+  it("clears data on error", async () => {
     const operation = new AsyncOperation<number>()
 
     await operation.run(async () => 1)
     await expect(operation.run(async () => {
       throw new Error("failed")
     })).rejects.toThrow("failed")
-
-    expect(operation.data.get()).toBe(1)
-    expect(operation.status.get()).toBe("error")
-  })
-
-  it("clears previous data when keepData is false", async () => {
-    const operation = new AsyncOperation<number>()
-
-    await operation.run(async () => 1)
-    await expect(operation.run(async () => {
-      throw new Error("failed")
-    }, { keepData: false })).rejects.toThrow("failed")
 
     expect(operation.data.get()).toBeUndefined()
     expect(operation.status.get()).toBe("error")

@@ -3,13 +3,6 @@ import { StateFSM } from "./StateFSM"
 
 export type AsyncOperationStatus = "idle" | "pending" | "success" | "error"
 
-export interface AsyncOperationRunOptions {
-  /** Cancel the current run before starting a new one. Defaults to true. */
-  replace?: boolean
-  /** Keep the previous data when a run fails. Defaults to true. */
-  keepData?: boolean
-}
-
 export class OperationCancelledError extends Error {
   constructor(message = "Operation cancelled") {
     super(message)
@@ -18,24 +11,28 @@ export class OperationCancelledError extends Error {
 }
 
 /** One-off async work with a single status source. */
-export class AsyncOperation<T, E = Error> implements Disposable {
+export class AsyncOperation<T, E = Error> {
   readonly status: StateFSM<AsyncOperationStatus> = new StateFSM<AsyncOperationStatus>("idle")
   readonly data: State<T | undefined> = new State<T | undefined>(undefined)
   readonly error: State<E | null> = new State<E | null>(null)
 
+  private readonly task?: (signal: AbortSignal) => Promise<T>
   private controller: AbortController | null = null
   private running: Promise<T> | null = null
   private generation = 0
   private disposed = false
 
-  run(
-    task: (signal: AbortSignal) => Promise<T>,
-    options: AsyncOperationRunOptions = {},
-  ): Promise<T> {
+  constructor(task?: (signal: AbortSignal) => Promise<T>) {
+    this.task = task
+  }
+
+  run(task?: (signal: AbortSignal) => Promise<T>): Promise<T> {
     if (this.disposed) return Promise.reject(new OperationCancelledError("Operation disposed"))
 
+    const operation = task ?? this.task
+    if (operation == null) return Promise.reject(new Error("AsyncOperation requires a task"))
+
     if (this.running != null) {
-      if (options.replace === false) return this.running
       this.cancel(new OperationCancelledError("Operation replaced"))
     }
 
@@ -44,8 +41,9 @@ export class AsyncOperation<T, E = Error> implements Disposable {
     this.controller = controller
 
     State.batch(() => {
-      this.status.set("pending")
+      this.data.set(undefined)
       this.error.set(null)
+      this.status.set("pending")
     })
 
     let running!: Promise<T>
@@ -53,7 +51,7 @@ export class AsyncOperation<T, E = Error> implements Disposable {
       try {
         let taskPromise: Promise<T>
         try {
-          taskPromise = task(controller.signal)
+          taskPromise = operation(controller.signal)
         } catch (error) {
           taskPromise = Promise.reject(error)
         }
@@ -85,7 +83,7 @@ export class AsyncOperation<T, E = Error> implements Disposable {
 
         const reason = error instanceof Error ? error : new Error(String(error))
         State.batch(() => {
-          if (options.keepData === false) this.data.set(undefined)
+          this.data.set(undefined)
           this.error.set(reason as E)
           this.status.set("error")
         })
@@ -127,10 +125,6 @@ export class AsyncOperation<T, E = Error> implements Disposable {
     if (this.disposed) return
     this.disposed = true
     this.cancel(new OperationCancelledError("Operation disposed"))
-  }
-
-  [Symbol.dispose](): void {
-    this.dispose()
   }
 
   private settle<U>(promise: Promise<U>, signal: AbortSignal): Promise<U> {
