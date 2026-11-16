@@ -30,10 +30,11 @@ describe("AsyncOperation", () => {
     })).rejects.toBe(reason)
 
     expect(operation.status.get()).toBe("error")
+    expect(operation.data.get()).toBeUndefined()
     expect(operation.error.get()).toBe(reason)
   })
 
-  it("handles a task that throws synchronously and can run again", async () => {
+  it("handles a task that throws synchronously", async () => {
     const operation = new AsyncOperation<number>()
     const reason = new Error("sync failure")
 
@@ -42,9 +43,7 @@ describe("AsyncOperation", () => {
     })).rejects.toBe(reason)
 
     expect(operation.status.get()).toBe("error")
-
-    await expect(operation.run(async () => 1)).resolves.toBe(1)
-    expect(operation.status.get()).toBe("success")
+    expect(operation.error.get()).toBe(reason)
   })
 
   it("uses the constructor factory", async () => {
@@ -106,39 +105,26 @@ describe("AsyncOperation", () => {
     second.resolve(2)
     await expect(secondRun).resolves.toBe(2)
     expect(operation.data.get()).toBe(2)
-
-    first.resolve(1)
-    await Promise.resolve()
-    expect(operation.data.get()).toBe(2)
   })
 
-  it("resets data and error at the start of every run", async () => {
-    const operation = new AsyncOperation<number>()
+  it("disposes after a successful run", async () => {
+    const operation = new AsyncOperation<number>(async () => 1)
 
-    await operation.run(async () => 1)
-    expect(operation.data.get()).toBe(1)
+    await operation.run()
 
-    const result = Promise.withResolvers<number>()
-    const running = operation.run(() => result.promise)
-
-    expect(operation.data.get()).toBeUndefined()
-    expect(operation.error.get()).toBeNull()
-    expect(operation.status.get()).toBe("pending")
-
-    result.resolve(2)
-    await expect(running).resolves.toBe(2)
+    expect(operation.status.get()).toBe("success")
+    await expect(operation.run()).rejects.toBeInstanceOf(OperationCancelledError)
   })
 
-  it("clears data on error", async () => {
-    const operation = new AsyncOperation<number>()
-
-    await operation.run(async () => 1)
-    await expect(operation.run(async () => {
+  it("disposes after a failed run", async () => {
+    const operation = new AsyncOperation<number>(async () => {
       throw new Error("failed")
-    })).rejects.toThrow("failed")
+    })
 
-    expect(operation.data.get()).toBeUndefined()
+    await expect(operation.run()).rejects.toThrow("failed")
+
     expect(operation.status.get()).toBe("error")
+    await expect(operation.run()).rejects.toBeInstanceOf(OperationCancelledError)
   })
 
   it("disposes the active run and rejects future runs", async () => {
@@ -154,6 +140,17 @@ describe("AsyncOperation", () => {
     operation.dispose()
   })
 
+  it("supports explicit disposal with using", async () => {
+    let operation!: AsyncOperation<number>
+
+    {
+      using scoped = operation = new AsyncOperation<number>(async () => 1)
+      expect(scoped).toBe(operation)
+    }
+
+    await expect(operation.run()).rejects.toBeInstanceOf(OperationCancelledError)
+  })
+
   it("exposes status as a state machine", async () => {
     const operation = new AsyncOperation<number>()
     const pending = operation.status.is("pending")
@@ -167,10 +164,12 @@ describe("AsyncOperation", () => {
     expect(operation.status.remap({ success: "done", default: "other" }).get()).toBe("done")
   })
 
-  it("resets data, error and status", async () => {
+  it("resets data, error and status", () => {
     const operation = new AsyncOperation<number>()
 
-    await operation.run(async () => 1)
+    operation.data.set(1)
+    operation.error.set(new Error("failed"))
+    operation.status.set("error")
     operation.reset()
 
     expect(operation.status.get()).toBe("idle")

@@ -11,7 +11,7 @@ export class OperationCancelledError extends Error {
 }
 
 /** One-off async work with a single status source. */
-export class AsyncOperation<T, E = Error> {
+export class AsyncOperation<T, E = Error> implements Disposable {
   readonly status: StateFSM<AsyncOperationStatus> = new StateFSM<AsyncOperationStatus>("idle")
   readonly data: State<T | undefined> = new State<T | undefined>(undefined)
   readonly error: State<E | null> = new State<E | null>(null)
@@ -91,6 +91,7 @@ export class AsyncOperation<T, E = Error> {
       } finally {
         if (this.controller === controller) this.controller = null
         if (this.running === running) this.running = null
+        if (this.running == null) this.dispose()
       }
     })()
 
@@ -125,6 +126,10 @@ export class AsyncOperation<T, E = Error> {
     if (this.disposed) return
     this.disposed = true
     this.cancel(new OperationCancelledError("Operation disposed"))
+  }
+
+  [Symbol.dispose](): void {
+    this.dispose()
   }
 
   private settle<U>(promise: Promise<U>, signal: AbortSignal): Promise<U> {

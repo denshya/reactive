@@ -63,6 +63,8 @@ const second = save.run(signal => saveIssue(2, signal))
 // `first` rejects with an OperationCancelledError.
 ```
 
+After a run settles, the operation is disposed. Create a new operation for another request.
+
 ## Derive UI values
 
 Use `status.is(...)` when you need a boolean.
@@ -103,27 +105,35 @@ The active promise rejects with that reason. `status` returns to `idle`. `error`
 
 ## Dispose
 
-`dispose` is synchronous and idempotent. It cancels the active run and prevents future runs.
+`run` disposes the operation in `finally` after it settles. You can just await it.
 
 ```ts
 const operation = new AsyncOperation<Issue>(signal => saveIssue(1, signal))
+const issue = await operation.run()
+```
 
-try {
-  await operation.run()
-} finally {
-  operation.dispose()
+`AsyncOperation` implements `Disposable`, so `using` ties the operation to a scope.
+
+```ts
+async function saveOnce(): Promise<Issue> {
+  using operation = new AsyncOperation<Issue>(signal => saveIssue(1, signal))
+
+  return operation.run()
 }
 ```
 
-Call `dispose` when the owner of the operation ends. `AsyncOperation` does not implement `Disposable`, so there is no `using` form.
+`dispose` is synchronous and idempotent. It cancels the active run and prevents future runs. There is no `Symbol.asyncDispose`; disposal is synchronous.
+
+An operation is single-use. Create a new operation for another request.
 
 ## Rules of thumb
 
-- Use one `AsyncOperation` per user action.
+- Create one `AsyncOperation` per user action.
 - Pass the task factory to the constructor when it is stable.
 - Pass a factory to `run` when it changes per call.
+- `run` disposes itself, so a normal call needs no cleanup.
+- Use `using` when a scope should own the operation.
 - Use `status.is(...)` instead of storing duplicate booleans.
 - Use `status.remap(...)` for labels and view values.
 - Pass the provided signal to the underlying request.
 - Call `cancel` with an `Error`.
-- Call `dispose` when the owner ends.
