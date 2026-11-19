@@ -1,19 +1,20 @@
-import { Emitter } from "@/Emitter"
 import { ObservableGetter } from "@/Flow"
+import { Messager } from "@/Messages"
 import { AccessorGet, Observable, ObservableOptions, Subscriptable } from "@/types"
 
 import { State } from "./State"
 import { StateOrPlain } from "./State.types"
 
 
-type StateKey = keyof never
 type StateOwner = ObservableOptions | { readonly signal: AbortSignal }
+type StateSource<T> =
+  | StateOrPlain<T>
+  | AccessorGet<T>
+  | ObservableGetter<T>
+  | Observable<T>
+  | Subscriptable<T>
 
-function isStateKey(value: unknown): value is StateKey {
-  return typeof value === "string" || typeof value === "number" || typeof value === "symbol"
-}
-
-export class StateFSM<T extends StateKey> extends State<T> {
+export class StateFSM<T> extends State<T> {
   /**
    * Creates a machine that follows `source`.
    *
@@ -21,7 +22,7 @@ export class StateFSM<T extends StateKey> extends State<T> {
    * value changes. Assigning the same value again does not fire `when`.
    * The subscription starts immediately; pass an owner to release it.
    *
-   * Other inputs behave like `State.from`.
+   * A value that is not a state is converted with `State.from` first.
    *
    * @example
    * ```ts
@@ -37,20 +38,11 @@ export class StateFSM<T extends StateKey> extends State<T> {
    * status.when("pending").subscribe(() => console.log("Loading."))
    * ```
    */
-  static from<T extends StateKey>(source: State<T>, owner?: StateOwner): StateFSM<T>
-  static from<T>(item: State<T>): State<T>
-  static from<T>(item: AccessorGet<T>): State<T>
-  static from<T>(item: ObservableGetter<T>): State<T>
-  static from<T>(item: Observable<T> | Subscriptable<T>): State<T | undefined>
-  static from<T>(item: StateOrPlain<T>): State<T>
-  static from<T>(item: T): State<T>
-  static from<T>(item: any, owner?: StateOwner): State<T> | StateFSM<any> {
-    if (item instanceof State === false) return State.from(item)
-    if (isStateKey(item.get()) === false) return State.from(item)
+  static from<T>(item: StateSource<T>, owner?: StateOwner): StateFSM<T> {
+    const source = (item instanceof State ? item : State.from(item as any)) as State<T>
+    const machine = new StateFSM<T>(source.get())
 
-    const machine = new StateFSM<any>(item.get())
-
-    item.subscribe(value => {
+    source.subscribe(value => {
       if (Object.is(value, machine.get())) return
 
       machine.set(value)
@@ -59,11 +51,21 @@ export class StateFSM<T extends StateKey> extends State<T> {
     return machine
   }
 
-  private readonly events = new Emitter<Record<T, void>>()
-  when(state: T): Subscriptable<void> { return this.events.when(state) }
+  private readonly events = new Map<T, Messager<void>>()
+
+  when(state: T): Subscriptable<void> {
+    let events = this.events.get(state)
+
+    if (events == null) {
+      events = new Messager<void>()
+      this.events.set(state, events)
+    }
+
+    return events
+  }
 
   override set(newValue: T | ((current: T) => T)): void {
     super.set(newValue)
-    this.events.dispatch(this.value)
+    this.events.get(this.value)?.dispatch()
   }
 }
