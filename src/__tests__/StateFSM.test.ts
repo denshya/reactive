@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test"
 
+import { State } from "../state/State"
 import { StateFSM } from "../state/StateFSM"
 
 
@@ -39,5 +40,44 @@ describe("StateFSM", () => {
 
     state.set("walking")
     expect(label.get()).toBe("walking")
+  })
+
+  it("should follow a selected value from another state", () => {
+    type Request =
+      | { status: "idle" }
+      | { status: "pending" }
+      | { status: "success"; data: string }
+
+    const request = new State<Request>({ status: "idle" })
+    const status = StateFSM.follow(request.to(value => value.status))
+    const seen: string[] = []
+
+    status.when("pending").subscribe(() => seen.push("pending"))
+    status.when("success").subscribe(() => seen.push("success"))
+
+    expect(status.get()).toBe("idle")
+
+    request.set({ status: "pending" })
+    request.set({ status: "pending" })
+    request.set({ status: "success", data: "done" })
+
+    expect(seen).toEqual(["pending", "success"])
+    expect(status.get()).toBe("success")
+  })
+
+  it("should stop following the source when the owner aborts", () => {
+    const source = new State(0)
+    const controller = new AbortController()
+    const parity = StateFSM.follow(
+      source.to(value => value % 2 === 0 ? "even" : "odd"),
+      { signal: controller.signal },
+    )
+
+    source.set(1)
+    expect(parity.get()).toBe("odd")
+
+    controller.abort()
+    source.set(2)
+    expect(parity.get()).toBe("odd")
   })
 })

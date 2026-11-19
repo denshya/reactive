@@ -6,7 +6,7 @@ sidebar_position: 7
 
 Some values are exclusive. A request is idle or pending or successful or failed. It cannot be two of them at once.
 
-`StateFSM` models that kind of value. This guide assumes `StateFSM` is imported from `@denshya/reactive`.
+`StateFSM` models that kind of value. This guide assumes `State` and `StateFSM` are imported from `@denshya/reactive`.
 
 ## Define the states
 
@@ -31,6 +31,42 @@ status.when("pending").subscribe(() => {
 ```
 
 `when` does not run for the current state on subscribe. It reports transitions.
+
+## Follow a state
+
+A machine can follow another state. Derive the exclusive value first, then wrap it.
+
+```ts
+type Request =
+  | { status: "idle" }
+  | { status: "pending" }
+  | { status: "success"; data: string }
+  | { status: "error"; error: Error }
+
+const request = new State<Request>({ status: "idle" })
+const status = StateFSM.follow(request.to(value => value.status))
+```
+
+`status` reads the current selection and updates when it changes. `when` fires only when the selected value changes, so a new object with the same status is not a transition.
+
+Use `$` for a plain record.
+
+```ts
+const user = new State({ name: "Ada", role: "admin" as "admin" | "member" })
+const role = StateFSM.follow(user.$.role)
+```
+
+`follow` subscribes immediately. Pass an owner when the machine has a shorter life than the source.
+
+```ts
+const controller = new AbortController()
+const status = StateFSM.follow(
+  request.to(value => value.status),
+  { signal: controller.signal },
+)
+```
+
+The source owns the data. The machine is a view of one field, not a second copy to update by hand.
 
 ## Check the current state
 
@@ -85,6 +121,7 @@ const error = status.is("error")
 ## Rules of thumb
 
 - Use `StateFSM` when states are mutually exclusive.
+- Derive the value with `to` or `$` and use `StateFSM.follow` for a compound source.
 - Use `when` for transitions and side effects.
 - Use `is` for reactive booleans.
 - Use `remap` for labels and view values.
