@@ -43,13 +43,14 @@ describe("StateFSM", () => {
   })
 
   it("should follow a selected value from another state", () => {
-    type Request =
-      | { status: "idle" }
-      | { status: "pending" }
-      | { status: "success"; data: string }
+    type Request = {
+      status: "idle" | "pending" | "success"
+      data: string | undefined
+      error: Error | null
+    }
 
-    const request = new State<Request>({ status: "idle" })
-    const status = StateFSM.follow(request.to(value => value.status))
+    const request = new State<Request>({ status: "idle", data: undefined, error: null })
+    const status = StateFSM.from(request.$.status)
     const seen: string[] = []
 
     status.when("pending").subscribe(() => seen.push("pending"))
@@ -57,9 +58,9 @@ describe("StateFSM", () => {
 
     expect(status.get()).toBe("idle")
 
-    request.set({ status: "pending" })
-    request.set({ status: "pending" })
-    request.set({ status: "success", data: "done" })
+    request.set({ status: "pending", data: undefined, error: null })
+    request.set({ status: "pending", data: undefined, error: null })
+    request.set({ status: "success", data: "done", error: null })
 
     expect(seen).toEqual(["pending", "success"])
     expect(status.get()).toBe("success")
@@ -68,7 +69,7 @@ describe("StateFSM", () => {
   it("should stop following the source when the owner aborts", () => {
     const source = new State(0)
     const controller = new AbortController()
-    const parity = StateFSM.follow(
+    const parity = StateFSM.from(
       source.to(value => value % 2 === 0 ? "even" : "odd"),
       { signal: controller.signal },
     )
