@@ -10,7 +10,7 @@ export class OperationCancelledError extends Error {
   }
 }
 
-/** One-off async work with a single status source. */
+/** A reusable async action with a single status source. */
 export class AsyncOperation<T, E = Error> implements Disposable {
   readonly status: StateFSM<AsyncOperationStatus> = new StateFSM<AsyncOperationStatus>("idle")
   readonly data: State<T | undefined> = new State<T | undefined>(undefined)
@@ -91,7 +91,6 @@ export class AsyncOperation<T, E = Error> implements Disposable {
       } finally {
         if (this.controller === controller) this.controller = null
         if (this.running === running) this.running = null
-        if (this.running == null) this.dispose()
       }
     })()
 

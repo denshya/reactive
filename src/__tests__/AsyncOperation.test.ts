@@ -107,24 +107,48 @@ describe("AsyncOperation", () => {
     expect(operation.data.get()).toBe(2)
   })
 
-  it("disposes after a successful run", async () => {
-    const operation = new AsyncOperation<number>(async () => 1)
+  it("reuses the operation after a successful run", async () => {
+    let value = 1
+    const operation = new AsyncOperation<number>(async () => value)
 
-    await operation.run()
+    await expect(operation.run()).resolves.toBe(1)
+
+    value = 2
+    await expect(operation.run()).resolves.toBe(2)
 
     expect(operation.status.get()).toBe("success")
-    await expect(operation.run()).rejects.toBeInstanceOf(OperationCancelledError)
+    expect(operation.data.get()).toBe(2)
   })
 
-  it("disposes after a failed run", async () => {
+  it("reuses the operation after a failed run", async () => {
+    let attempts = 0
     const operation = new AsyncOperation<number>(async () => {
-      throw new Error("failed")
+      attempts++
+      if (attempts === 1) throw new Error("failed")
+      return attempts
     })
 
     await expect(operation.run()).rejects.toThrow("failed")
-
     expect(operation.status.get()).toBe("error")
-    await expect(operation.run()).rejects.toBeInstanceOf(OperationCancelledError)
+
+    await expect(operation.run()).resolves.toBe(2)
+    expect(operation.status.get()).toBe("success")
+    expect(operation.data.get()).toBe(2)
+  })
+
+  it("allows a new run after cancellation", async () => {
+    const operation = new AsyncOperation<number>()
+    const result = Promise.withResolvers<number>()
+    const reason = new Error("stop")
+
+    const running = operation.run(() => result.promise)
+    const rejection = running.catch(error => error)
+
+    operation.cancel(reason)
+    await expect(rejection).resolves.toBe(reason)
+
+    await expect(operation.run(async () => 3)).resolves.toBe(3)
+    expect(operation.status.get()).toBe("success")
   })
 
   it("disposes the active run and rejects future runs", async () => {
