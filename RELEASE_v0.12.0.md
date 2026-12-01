@@ -136,7 +136,7 @@ import { StateReducer } from "@denshya/reactive"
 
 type CounterAction = { type: "increment" } | { type: "add", amount: number }
 
-const counter = new StateReducer<number, CounterAction>((state, action) => {
+const counter = new StateReducer<CounterAction, number>((state, action) => {
   if (action.type === "increment") return state + 1
   return state + action.amount
 }, 0)
@@ -174,7 +174,7 @@ Turns a `switch` over `action.type` into a map. Unknown types leave the state
 unchanged and notify nobody.
 
 ```ts
-const counter = StateReducer.fromHandlers<number, CounterAction>(0, {
+const counter = StateReducer.fromHandlers<CounterAction, number>(0, {
   increment: state => state + 1,
   add: (state, action) => state + action.amount
 })
@@ -186,7 +186,7 @@ Passes a draft to a producer. The producer may write to the draft or return the
 next state.
 
 ```ts
-const todos = StateReducer.fromProduce<string[], TodoAction>([], (draft, action) => {
+const todos = StateReducer.fromProduce<TodoAction, string[]>([], (draft, action) => {
   if (action.type === "add") draft.push(action.title)
   else draft.length = 0
 })
