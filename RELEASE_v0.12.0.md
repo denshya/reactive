@@ -313,6 +313,10 @@ No API change in this section.
 - `FlowModel.Collection` returned early on a non-observable property, so
   observable fields never reached committed state. It now skips only the
   non-observable property and continues.
+- A subscriber that threw stopped every subscriber after it. A state's other
+  observers, such as DOM bindings, missed the update. Every subscriber now runs.
+  The error is rethrown after the dispatch: one error as is, several errors as
+  an `AggregateError`.
 
 ## Build and tooling
 
@@ -342,7 +346,11 @@ No API change in this section.
 - Derived states are lazy now. Review code that relied on the mapping function
   running on every source change without an active subscription.
 - `StateReducer` has no `set`. Route all writes through `dispatch`.
+- A throwing subscriber no longer stops later subscribers. `set` and
+  `dispatch` still throw synchronously, after all subscribers ran. If several
+  subscribers throw, the caller gets an `AggregateError` with all of them in
+  `errors`.
 
 ## Validation
 
-`bun test` passes: 176 tests across 18 files.
+`bun test` passes: 179 tests across 18 files.
