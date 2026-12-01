@@ -1,7 +1,7 @@
 {
   "type": "module",
   "name": "@denshya/reactive",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "private": false,
   "main": "build/index.js",
   "types": "build/index.d.ts",
@@ -9,12 +9,14 @@
     "build",
     "globals.d.ts"
   ],
+  "sideEffects": false,
   "scripts": {
     "dev": "vite",
     "build": "vite build && bun build:types",
     "build:watch": "vite build --watch && bun build:types --watch",
     "build:types": "bun scripts/build-types.ts",
     "preview": "vite preview",
+    "bench": "bun --expose-gc benchmarks/run.ts",
     "release:patch": "npm version patch && bun run build && npm publish",
     "stats": "bun stats:treemap && bun stats:sunburst",
     "stats:treemap": "vite-bundle-visualizer --sourcemap -o ./stats/treemap.html",
@@ -27,10 +29,10 @@
     "@types/bun": "1.4.3",
     "@typescript-eslint/eslint-plugin": "^8.72.0",
     "@typescript-eslint/parser": "^8.72.0",
+    "benchik": "^1.3.0",
     "eslint": "10.13.0",
     "eslint-plugin-simple-import-sort": "^14.0.0",
     "eslint-plugin-unused-imports": "^4.4.1",
-    "mitata": "^1.0.34",
     "oxc-resolver": "^11.24.2",
     "oxc-transform": "^0.153.0",
     "type-fest": "^5.10.0",
@@ -43,12 +45,19 @@
     "type": "git",
     "url": "git+https://github.com/denshya/reactive.git"
   },
-  "description": "Light-weight Observable Structures for modeling data Reactive",
+  "description": "All-around state engine with signals, fine-grained updates, derived values and action-driven state.",
   "keywords": [
     "state",
+    "state-management",
     "signal",
+    "signals",
+    "reactive",
     "observable",
-    "helpers"
+    "fine-grained",
+    "derived-state",
+    "reducer",
+    "typescript",
+    "framework-agnostic"
   ],
   "author": "FrameMuse",
   "license": "MIT",

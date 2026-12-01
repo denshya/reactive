@@ -32,6 +32,7 @@ jobs:
       - uses: denshya/documaru@v1
         with:
           path: docs
+          base-url: /
 
       - uses: actions/upload-pages-artifact@v3
         with:

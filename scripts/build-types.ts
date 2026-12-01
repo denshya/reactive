@@ -7,7 +7,7 @@ const SRC = "src"
 const OUT = "build"
 const ABS_SRC = join(process.cwd(), SRC)
 const ABS_OUT = join(process.cwd(), OUT)
-const SKIP = new Set(["__perf__", "__tests__"])
+const SKIP = new Set(["__tests__"])
 
 const resolver = new ResolverFactory({
   conditionNames: ["node", "import"],
