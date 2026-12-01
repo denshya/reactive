@@ -30,7 +30,7 @@ const counter = new StateReducer((state: number, action: CounterAction) => {
 }, 0)
 ```
 
-When you pass only the action type, the state type defaults to `any`. Pass both for a precise state type.
+When you pass only the action type, the state type defaults to `unknown`, so pass both type arguments to get a usable state type.
 
 ## Why a reducer
 
@@ -138,7 +138,7 @@ interface StateReducerOptions<S> {
   equals?: (previous: S, next: S) => boolean
 }
 
-class StateReducer<A = void, S = any> {
+class StateReducer<A = void, S = unknown> {
   dispatch(action: A): S
   get(): S
   get current(): S

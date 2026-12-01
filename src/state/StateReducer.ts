@@ -42,7 +42,7 @@ const strictEquals = <T>(previous: T, next: T): boolean => Object.is(previous, n
  * counter.get() // 1
  * ```
  */
-export class StateReducer<A = void, S = any> implements AccessorGet<S>, Observable<S>, Subscriptable<S> {
+export class StateReducer<A = void, S = unknown> implements AccessorGet<S>, Observable<S>, Subscriptable<S> {
   readonly reduce: StateReducerFunction<A, S>
 
   private readonly state: State<S>
@@ -137,7 +137,7 @@ export namespace StateReducer {
    * })
    * ```
    */
-  export function fromHandlers<A extends { type: string }, S = any>(
+  export function fromHandlers<A extends { type: string }, S = unknown>(
     initial: S,
     handlers: StateReducerHandlerMap<A, S>,
     options?: StateReducerOptions<S>
@@ -168,7 +168,7 @@ export namespace StateReducer {
    * })
    * ```
    */
-  export function fromProduce<A, S = any>(
+  export function fromProduce<A, S = unknown>(
     initial: S,
     produce: StateReducerProducer<A, S>,
     options?: StateReducerOptions<S>
