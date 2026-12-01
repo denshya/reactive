@@ -168,7 +168,7 @@ const shape = new StateReducer(
 )
 ```
 
-### `StateReducer.fromHandlers`
+#### `StateReducer.fromHandlers`
 
 Turns a `switch` over `action.type` into a map. Unknown types leave the state
 unchanged and notify nobody.
@@ -180,7 +180,7 @@ const counter = StateReducer.fromHandlers<CounterAction, number>(0, {
 })
 ```
 
-### `StateReducer.fromProduce`
+#### `StateReducer.fromProduce`
 
 Passes a draft to a producer. The producer may write to the draft or return the
 next state.
@@ -245,7 +245,7 @@ JSON.stringify(counter) // {"count":4,"label":"incremented"}
 const restored = Counter.fromJSON({ count: 7 })
 ```
 
-### Decorators
+#### Decorators
 
 `@local` and `@action` follow standard decorators. That requires
 `experimentalDecorators: false` and `useDefineForClassFields: true`.

@@ -116,6 +116,8 @@ ypx.set("16px") // Will set `y` to `16`.
 y.set(15) // Will not affect `ypx`.
 ```
 
+Keep the mapping function on plain values. `to` is the boundary that connects a pure helper to the state graph.
+
 ### `state.from`
 
 It exposes `set` method that hooks to places where Signal-like structures required
