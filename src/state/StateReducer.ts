@@ -87,7 +87,7 @@ export class StateReducer<S, A = void> implements AccessorGet<S>, Observable<S>,
    */
   onAction(listener: (action: A) => void, options?: ObservableOptions): Unsubscribe {
     const space = currentLifespace()
-    if (space != null && options?.revivable !== false) {
+    if (space != null) {
       const source: LifespaceSource<A> = {
         subscribe: (next, sourceOptions) => this.actions.subscribe(next, { signal: sourceOptions?.signal })
       }

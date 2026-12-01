@@ -242,7 +242,7 @@ export class StateRecord {
   /** Subscribes to action calls. Runs after the action body. */
   onAction(listener: (action: StateRecordAction) => void, options?: ObservableOptions): Unsubscribe {
     const space = currentLifespace()
-    if (space != null && options?.revivable !== false) {
+    if (space != null) {
       const source: LifespaceSource<StateRecordAction> = {
         subscribe: (next, sourceOptions) => this.actionMessager.subscribe(next, { signal: sourceOptions?.signal })
       }

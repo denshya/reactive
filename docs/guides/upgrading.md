@@ -22,7 +22,7 @@ See [State Reducer](./../state-management/reducer.md) and [State Record](./../st
 
 `State.ownership` is installed internally. Use `State.ownership.delegate(owner)` for setup blocks. `State.ownedBy` still works but is deprecated.
 
-`State.lifespace` is new. It suspends and resumes subscriptions created in a space. Subscriptions are revivable by default. Use `{ revivable: false }` to opt out.
+`State.lifespace` is new. It suspends and resumes every subscription created in a space.
 
 What can break:
 

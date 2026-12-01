@@ -175,13 +175,7 @@ visible.set(true)  // resume
 space.hold(source, render, { replay: true })
 ```
 
-Subscriptions created in a space are revivable by default. Opt out with:
-
-```ts
-source.subscribe(render, { revivable: false })
-```
-
-`State.capture`, `State.combine`, `StateArray.from` and the state classes register with the active space. Their output freezes while the space is suspended and catches up on resume.
+Every subscription created in a space is revivable. `State.capture`, `State.combine`, `StateArray.from` and the state classes register with the active space. Their output freezes while the space is suspended and catches up on resume.
 
 A space is hard-owned by an `Ownership`. Disposing the owner disposes the space. Suspending never aborts the owner.
 
@@ -209,7 +203,6 @@ The controller owns the writable state. Consumers receive `language` and can cal
 - Give every long-lived subscription an owner.
 - Use `State.ownership.delegate` for synchronous setup blocks with several subscriptions.
 - Use `State.lifespace.delegate` for views that can be hidden and shown again.
-- Use `revivable: false` for work that must not pause.
 - Do not rely on ambient scopes for callbacks that run later.
 - Use `StateReadonly` at consumer boundaries.
 - Keep the writable state private when callers must not change it.
