@@ -62,9 +62,11 @@ See [Batching and Derivations](./batching.md#lazy-derivations).
 
 Legacy decorator signatures still work, so a project that keeps `experimentalDecorators: true` can use `StateRecord` without changing its config.
 
-### `FlowModel.Collection`
+### `FlowModel` removed
 
-`FlowModel.Collection` returned early on a non-observable property, so observable fields never reached committed state. It now skips only the non-observable property and continues.
+`FlowModel` and `FlowModel.Collection` are removed. `StateRecord` replaces the class-based model with decorated fields and actions.
+
+See [State Record](./../state-management/record.md).
 
 ## Version lines
 

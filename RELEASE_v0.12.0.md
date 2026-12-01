@@ -40,7 +40,6 @@ npm install @denshya/reactive@0.12.0
 - `StateReducer.fromHandlers` and `StateReducer.fromProduce` shortcuts.
 - Lazy derivations for `State.to`, `StateArray.to` and `StateArray.map`.
 - Lower allocation cost in messaging, closures and reconciliation.
-- `FlowModel.Collection` now propagates observable fields.
 
 ## Lifetimes
 
@@ -169,7 +168,7 @@ const shape = new StateReducer(
 )
 ```
 
-### `StateReducer.fromHandlers`
+#### `StateReducer.fromHandlers`
 
 Turns a `switch` over `action.type` into a map. Unknown types leave the state
 unchanged and notify nobody.
@@ -181,7 +180,7 @@ const counter = StateReducer.fromHandlers<CounterAction, number>(0, {
 })
 ```
 
-### `StateReducer.fromProduce`
+#### `StateReducer.fromProduce`
 
 Passes a draft to a producer. The producer may write to the draft or return the
 next state.
@@ -203,7 +202,9 @@ A class whose fields carry state and whose methods carry actions. The class
 itself defines the shape.
 
 ```ts
-import { StateRecord, local, action } from "@denshya/reactive"
+import { StateRecord } from "@denshya/reactive"
+
+const { local, action } = StateRecord
 
 class Counter extends StateRecord {
   @local accessor count = 0
@@ -244,7 +245,7 @@ JSON.stringify(counter) // {"count":4,"label":"incremented"}
 const restored = Counter.fromJSON({ count: 7 })
 ```
 
-### Decorators
+#### Decorators
 
 `@local` and `@action` follow standard decorators. That requires
 `experimentalDecorators: false` and `useDefineForClassFields: true`.
@@ -309,16 +310,6 @@ No API change in this section.
   detached derived state sees the current value.
 - `Signal.set` with an updater reads the current value through `get()`.
 
-## Fixes
-
-- `FlowModel.Collection` returned early on a non-observable property, so
-  observable fields never reached committed state. It now skips only the
-  non-observable property and continues.
-- A subscriber that threw stopped every subscriber after it. A state's other
-  observers, such as DOM bindings, missed the update. Every subscriber now runs.
-  The error is rethrown after the dispatch: one error as is, several errors as
-  an `AggregateError`.
-
 ## Build and tooling
 
 - Type declarations are built with `oxc-transform` through
@@ -334,6 +325,8 @@ No API change in this section.
 
 ## Upgrade notes
 
+- `FlowModel` and `FlowModel.Collection` were removed. Use `StateRecord` for
+  class-based state with decorated fields and actions.
 - `State.ownedBy` still works but is deprecated. Use
   `State.ownership.delegate(owner)`.
 - Every subscription created inside a `Lifespace` is revivable. There is no
@@ -351,7 +344,3 @@ No API change in this section.
   `dispatch` still throw synchronously, after all subscribers ran. If several
   subscribers throw, the caller gets an `AggregateError` with all of them in
   `errors`.
-
-## Validation
-
-`bun test` passes: 180 tests across 18 files.
