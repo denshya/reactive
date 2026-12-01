@@ -322,4 +322,17 @@ describe("State.to detachment", () => {
 		expect(fork.get()).toBe(10)
 		keep.unsubscribe()
 	})
+
+	it("keeps notifying later subscribers when one throws", () => {
+		const state = new State("a")
+		const seen: string[] = []
+		const error = new Error("subscriber")
+
+		state.subscribe(() => { throw error })
+		state.subscribe(value => seen.push(value))
+
+		expect(() => state.set("b")).toThrow(error)
+		expect(seen).toEqual(["b"])
+		expect(state.get()).toBe("b")
+	})
 })

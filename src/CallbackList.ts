@@ -68,49 +68,67 @@ export class CallbackList<T> {
     return true
   }
 
+  /**
+   * Calls every callback in order, including ones added meanwhile. A throwing callback does not stop
+   * the others: errors are rethrown after all ran — one as is, several as an `AggregateError`.
+   */
   dispatch(value: T): void {
     if (this.live === 0) return
 
     this.dispatching++
 
+    let errors: unknown[] | null = null
     try {
       const first = this.first
-      if (first !== undefined) first(value)
+      if (first !== undefined) {
+        try { first(value) } catch (error) { (errors ??= []).push(error) }
+      }
 
       const callbacks = this.callbacks
       if (callbacks !== null) {
         for (let index = 0; index < this.tail; index++) {
           const callback = callbacks[index]
-          if (callback !== undefined) callback(value)
+          if (callback === undefined) continue
+          try { callback(value) } catch (error) { (errors ??= []).push(error) }
         }
       }
     } finally {
       this.dispatching--
       if (this.dispatching === 0) this.compactIfNeeded()
     }
+    if (errors !== null) throw CallbackList.failure(errors)
   }
 
-  /** Dispatches without a value argument, for zero-payload events. */
+  /** Dispatches without a value argument, for zero-payload events. Same guarantees as `dispatch`. */
   dispatchEmpty(): void {
     if (this.live === 0) return
 
     this.dispatching++
 
+    let errors: unknown[] | null = null
     try {
       const first = this.first
-      if (first !== undefined) (first as () => void)()
+      if (first !== undefined) {
+        try { (first as () => void)() } catch (error) { (errors ??= []).push(error) }
+      }
 
       const callbacks = this.callbacks
       if (callbacks !== null) {
         for (let index = 0; index < this.tail; index++) {
           const callback = callbacks[index]
-          if (callback !== undefined) (callback as () => void)()
+          if (callback === undefined) continue
+          try { (callback as () => void)() } catch (error) { (errors ??= []).push(error) }
         }
       }
     } finally {
       this.dispatching--
       if (this.dispatching === 0) this.compactIfNeeded()
     }
+    if (errors !== null) throw CallbackList.failure(errors)
+  }
+
+  private static failure(errors: unknown[]): unknown {
+    return errors.length === 1 ? errors[0] : new AggregateError(errors, "Several callbacks threw during one dispatch")
   }
 
   private compactIfNeeded(): void {

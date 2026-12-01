@@ -107,4 +107,31 @@ describe("CallbackList", () => {
 
     expect(args).toEqual([])
   })
+
+  it("runs every callback when one throws, then rethrows that error", () => {
+    const list = new CallbackList<number>()
+    const seen: number[] = []
+    const error = new Error("first")
+
+    list.add(() => { throw error })
+    list.add(value => seen.push(value))
+    list.add(value => seen.push(value * 2))
+
+    expect(() => list.dispatch(1)).toThrow(error)
+    expect(seen).toEqual([1, 2])
+  })
+
+  it("throws an AggregateError when several callbacks throw", () => {
+    const list = new CallbackList<void>()
+    let after = false
+    list.add(() => { throw new Error("a") })
+    list.add(() => { throw new Error("b") })
+    list.add(() => { after = true })
+
+    let thrown: unknown
+    try { list.dispatchEmpty() } catch (error) { thrown = error }
+    expect(thrown).toBeInstanceOf(AggregateError)
+    expect((thrown as AggregateError).errors.map(error => (error as Error).message)).toEqual(["a", "b"])
+    expect(after).toBe(true)
+  })
 })
