@@ -344,7 +344,3 @@ No API change in this section.
   `dispatch` still throw synchronously, after all subscribers ran. If several
   subscribers throw, the caller gets an `AggregateError` with all of them in
   `errors`.
-
-## Validation
-
-`bun test` passes: 180 tests across 18 files.
