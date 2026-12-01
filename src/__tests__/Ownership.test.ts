@@ -1,7 +1,84 @@
 import { describe, expect, it } from "bun:test"
 
+import { Ownership } from "../ownership"
 import { State } from "../state/State"
 import { StateArray } from "../state/StateArray"
+
+
+describe("Ownership", () => {
+  it("aborts its signal on dispose", () => {
+    const ownership = new Ownership
+
+    expect(ownership.signal.aborted).toBe(false)
+    ownership.dispose()
+
+    expect(ownership.signal.aborted).toBe(true)
+    expect(ownership.signal.reason).toBeInstanceOf(DOMException)
+  })
+
+  it("disposes a child with its parent", () => {
+    const parent = new Ownership
+    const child = new Ownership(parent)
+    const reason = new Error("parent disposed")
+
+    parent.dispose(reason)
+
+    expect(child.signal.aborted).toBe(true)
+    expect(child.signal.reason).toBe(reason)
+  })
+
+  it("does not abort the parent when a child disposes", () => {
+    const parent = new Ownership
+    const child = new Ownership(parent)
+
+    child.dispose()
+
+    expect(child.signal.aborted).toBe(true)
+    expect(parent.signal.aborted).toBe(false)
+  })
+
+  it("releases added cleanup on dispose", () => {
+    const ownership = new Ownership
+    let released = 0
+
+    ownership.add(() => released++)
+    ownership.add({ unsubscribe: () => released++ })
+    ownership.add({ [Symbol.dispose]: () => released++ })
+
+    expect(released).toBe(0)
+    ownership.dispose()
+    expect(released).toBe(3)
+  })
+
+  it("releases added cleanup immediately when already disposed", () => {
+    const ownership = new Ownership
+    ownership.dispose()
+
+    let released = false
+    ownership.add(() => released = true)
+
+    expect(released).toBe(true)
+  })
+
+  it("delegates an ambient owner without aborting it", () => {
+    const owner = new Ownership
+    const state = new State(0)
+    const seen: number[] = []
+
+    {
+      using _ = State.ownership.delegate(owner)
+      state.subscribe(value => seen.push(value))
+    }
+
+    state.set(1)
+    expect(seen).toEqual([1])
+    expect(owner.signal.aborted).toBe(false)
+
+    owner.dispose()
+    state.set(2)
+    expect(seen).toEqual([1])
+  })
+})
 
 
 describe("State subscription ownership", () => {

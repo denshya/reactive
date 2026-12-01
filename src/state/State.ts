@@ -1,7 +1,9 @@
 import { Primitive } from "type-fest"
 
+import { currentLifespace } from "@/ambient"
 import { ExtractGetable, ObservableGetter } from "@/Flow"
-import { currentOwnerSignal, ownedBy as createOwnership } from "@/ownership"
+import { Lifespace } from "@/lifespace"
+import { type Owner } from "@/ownership"
 import createReactiveSelector, { ReactiveSelector } from "@/ReactiveAccessor"
 import { ClosureCaptor } from "@/signal/ClosureSignal"
 import { Signal } from "@/signal/Signal"
@@ -25,15 +27,25 @@ function readRemapValue(value: unknown): unknown {
 
 
 export class State<T> extends Signal<T> {
+  private static installedLifespace: Lifespace | null = null
+
+  /** Soft lifetime root. Shared by every state subclass. */
+  static get lifespace(): Lifespace {
+    return State.installedLifespace ??= new Lifespace
+  }
+  static set lifespace(value: Lifespace) {
+    State.installedLifespace = value
+  }
+
   /** Subscribes to updates and calls the `callback` with the current value. */
-  subscribeAndRun(callback: (value: T) => void, options?: ObservableOptions | { readonly signal: AbortSignal }): Unsubscribe {
-    const signal = options?.signal ?? currentOwnerSignal()
-    if (signal?.aborted !== true) callback(this.get())
+  subscribeAndRun(callback: (value: T) => void, options?: ObservableOptions): Unsubscribe {
+    const signal = options?.signal ?? Signal.ownership.current
+    if (signal.aborted !== true) callback(this.get())
 
     return this.subscribe(callback, options)
   }
   /** @deprecated Use `subscribeAndRun`. */
-  subscribeImmediate(callback: (value: T) => void, options?: ObservableOptions | { readonly signal: AbortSignal }): Unsubscribe {
+  subscribeImmediate(callback: (value: T) => void, options?: ObservableOptions): Unsubscribe {
     return this.subscribeAndRun(callback, options)
   }
 
@@ -234,11 +246,11 @@ export class State<T> extends Signal<T> {
 export type StateReadonly<T> = Pick<State<T>, "get" | "subscribe">
 
 export namespace State {
-  export function subscribeAndRun(value: unknown, callback: (value: unknown) => void, options?: ObservableOptions | { readonly signal: AbortSignal }): Unsubscribe {
+  export function subscribeAndRun(value: unknown, callback: (value: unknown) => void, options?: ObservableOptions): Unsubscribe {
     const result = State.subscribe(value, callback, options)
 
-    const signal = options?.signal ?? currentOwnerSignal()
-    if (signal?.aborted) return result
+    const signal = options?.signal ?? Signal.ownership.current
+    if (signal.aborted) return result
 
     const unwrappedValue = State.get(value)
     if (unwrappedValue === value && unwrappedValue instanceof Object && isObservableLike(unwrappedValue)) {
@@ -249,13 +261,13 @@ export namespace State {
     return result
   }
   /** @deprecated Use `subscribeAndRun`. */
-  export function subscribeImmediate(value: unknown, callback: (value: unknown) => void, options?: ObservableOptions | { readonly signal: AbortSignal }): Unsubscribe {
+  export function subscribeImmediate(value: unknown, callback: (value: unknown) => void, options?: ObservableOptions): Unsubscribe {
     return subscribeAndRun(value, callback, options)
   }
 
-  /** Sets the ambient subscription owner for the current synchronous scope. */
-  export function ownedBy(owner: { readonly signal: AbortSignal }): Disposable {
-    return createOwnership(owner)
+  /** @deprecated Use `State.ownership.delegate`. */
+  export function ownedBy(owner: Owner): Disposable {
+    return State.ownership.delegate(owner)
   }
 
   /**
@@ -267,12 +279,15 @@ export namespace State {
    * ```
    * `state4` only updates from `state1` and `state2`.
    */
-  export function capture<T>(closure: () => T, owner?: { readonly signal: AbortSignal }): State<T> {
+  export function capture<T>(closure: () => T, owner?: Owner): State<T> {
     const state = new State<T>(null as never) // Assume it will be actually initiated before first get.
     const captor = new ClosureCaptor(() => state.set(closure()))
     captor.capture()
 
-    const ownerSignal = owner?.signal ?? currentOwnerSignal()
+    const space = currentLifespace()
+    if (space != null) space.addCaptor(captor)
+
+    const ownerSignal = owner?.signal ?? (space == null ? Signal.ownership.current : undefined)
     if (ownerSignal != null) {
       if (ownerSignal.aborted) ClosureCaptor.dispose(captor)
       else ownerSignal.addEventListener("abort", () => ClosureCaptor.dispose(captor), { once: true })

@@ -1,4 +1,6 @@
+import { currentLifespace, holdAmbient, type LifespaceSource } from "@/ambient"
 import { Messager } from "@/Messages"
+import { Signal } from "@/signal/Signal"
 import { AccessorGet, ObservableOptions, Subscriptable, Unsubscribe } from "@/types"
 
 import { State } from "./State"
@@ -230,7 +232,8 @@ export class StateRecord {
 
   /** Subscribes to any field change. The listener receives a plain snapshot. */
   subscribe(listener: (value: StateRecordSnapshot<this>) => void, options?: ObservableOptions): Unsubscribe {
-    return this.messager.subscribe(listener, options)
+    return holdAmbient(this, listener, options, true)
+      ?? this.messager.subscribe(listener, { signal: options?.signal ?? Signal.ownership.current })
   }
   [Symbol.subscribe](listener: (value: StateRecordSnapshot<this>) => void, options?: ObservableOptions): Unsubscribe {
     return this.subscribe(listener, options)
@@ -238,7 +241,16 @@ export class StateRecord {
 
   /** Subscribes to action calls. Runs after the action body. */
   onAction(listener: (action: StateRecordAction) => void, options?: ObservableOptions): Unsubscribe {
-    return this.actionMessager.subscribe(listener, options)
+    const space = currentLifespace()
+    if (space != null && options?.revivable !== false) {
+      const source: LifespaceSource<StateRecordAction> = {
+        subscribe: (next, sourceOptions) => this.actionMessager.subscribe(next, { signal: sourceOptions?.signal })
+      }
+
+      return space.hold(source, listener, { replay: false, signal: options?.signal })
+    }
+
+    return this.actionMessager.subscribe(listener, { signal: options?.signal ?? Signal.ownership.current })
   }
 
   /** Per-field observable access, cached per key. */

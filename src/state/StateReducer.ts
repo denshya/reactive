@@ -1,4 +1,6 @@
+import { currentLifespace, type LifespaceSource } from "@/ambient"
 import { Messager } from "@/Messages"
+import { Signal } from "@/signal/Signal"
 import { AccessorGet, Observable, ObservableOptions, Subscriptable, Unsubscribe } from "@/types"
 
 import { State } from "./State"
@@ -84,7 +86,16 @@ export class StateReducer<S, A = void> implements AccessorGet<S>, Observable<S>,
    * equal. The listener runs after the state has been updated.
    */
   onAction(listener: (action: A) => void, options?: ObservableOptions): Unsubscribe {
-    return this.actions.subscribe(listener, options)
+    const space = currentLifespace()
+    if (space != null && options?.revivable !== false) {
+      const source: LifespaceSource<A> = {
+        subscribe: (next, sourceOptions) => this.actions.subscribe(next, { signal: sourceOptions?.signal })
+      }
+
+      return space.hold(source, listener, { replay: false, signal: options?.signal })
+    }
+
+    return this.actions.subscribe(listener, { signal: options?.signal ?? Signal.ownership.current })
   }
 
   /**
@@ -95,10 +106,10 @@ export class StateReducer<S, A = void> implements AccessorGet<S>, Observable<S>,
     return this.state.to(predicate)
   }
 
-  subscribe(listener: (value: S) => void, options?: ObservableOptions | { readonly signal: AbortSignal }): Unsubscribe {
+  subscribe(listener: (value: S) => void, options?: ObservableOptions): Unsubscribe {
     return this.state.subscribe(listener, options)
   }
-  [Symbol.subscribe](listener: (value: S) => void, options?: ObservableOptions | { readonly signal: AbortSignal }): Unsubscribe {
+  [Symbol.subscribe](listener: (value: S) => void, options?: ObservableOptions): Unsubscribe {
     return this.subscribe(listener, options)
   }
 

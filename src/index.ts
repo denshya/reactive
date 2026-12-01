@@ -1,5 +1,10 @@
 import "./globals"
 
+export { Ownership } from "./ownership"
+export type { Owner, OwnershipRelease } from "./ownership"
+export { Lifespace } from "./lifespace"
+export type { HoldOptions, LifespaceSource } from "./lifespace"
+
 export * from "./state/State"
 export * from "./state/State.types"
 export * from "./state/StateArray"

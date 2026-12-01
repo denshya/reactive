@@ -1,6 +1,7 @@
 import { RefReadonly } from "@/ValueReference"
 
-import { currentOwnerSignal } from "../ownership"
+import { holdAmbient } from "../ambient"
+import { Ownership } from "../ownership"
 
 import { ClosureCaptor, ClosureParticipant } from "./ClosureSignal"
 
@@ -46,6 +47,16 @@ class Derivation<T> {
 }
 
 export class Signal<T> implements RefReadonly<T>, Observable<T>, Subscriptable<T> {
+  private static installedOwnership: Ownership | null = null
+
+  /** Hard lifetime root. Shared by every signal subclass. */
+  static get ownership(): Ownership {
+    return Signal.installedOwnership ??= new Ownership
+  }
+  static set ownership(value: Ownership) {
+    Signal.installedOwnership = value
+  }
+
   protected closureParticipant: ClosureParticipant | null = null
   protected messager: Messager<T> = new Messager<T>
   protected value: T
@@ -114,9 +125,9 @@ export class Signal<T> implements RefReadonly<T>, Observable<T>, Subscriptable<T
   }
 
   /** Invokes `callback` when `observable` updates. */
-  subscribe(callback: (value: T) => void, options?: ObservableOptions | { readonly signal: AbortSignal }): Unsubscribe {
-    const signal = options?.signal ?? currentOwnerSignal()
-    return this.messager.subscribe(callback, signal == null ? undefined : { signal })
+  subscribe(callback: (value: T) => void, options?: ObservableOptions): Unsubscribe {
+    return holdAmbient(this, callback, options, true)
+      ?? this.messager.subscribe(callback, { signal: options?.signal ?? Signal.ownership.current })
   }
   [Symbol.subscribe](next: (value: T) => void, options?: ObservableOptions | { readonly signal: AbortSignal }): Unsubscribe {
     return this.subscribe(next, options)
@@ -134,13 +145,13 @@ export class Signal<T> implements RefReadonly<T>, Observable<T>, Subscriptable<T
 
 export namespace Signal {
   /** Invokes `callback` when `observable` updates. */
-  export function subscribe<T>(observable: ReactiveSource<T> | Observable<T> | Subscriptable<T>, callback: (value: T) => void, options?: ObservableOptions | { readonly signal: AbortSignal }): Unsubscribe
-  export function subscribe(value: unknown, callback: (value: any) => void, options?: ObservableOptions | { readonly signal: AbortSignal }): Unsubscribe {
+  export function subscribe<T>(observable: ReactiveSource<T> | Observable<T> | Subscriptable<T>, callback: (value: T) => void, options?: ObservableOptions): Unsubscribe
+  export function subscribe(value: unknown, callback: (value: any) => void, options?: ObservableOptions): Unsubscribe {
     if (value == null || value instanceof Object === false || isObservableLike(value) === false) {
       return { unsubscribe: () => { } }
     }
 
-    const signal = options?.signal ?? currentOwnerSignal()
+    const signal = options?.signal ?? Signal.ownership.current
     // An already aborted signal would never release the subscription.
     if (signal?.aborted) return { unsubscribe: () => { } }
 

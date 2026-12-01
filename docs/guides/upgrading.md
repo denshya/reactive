@@ -18,6 +18,19 @@ const { local, action } = StateRecord
 
 See [State Reducer](./../state-management/reducer.md) and [State Record](./../state-management/record.md).
 
+### Ownership and Lifespace
+
+`State.ownership` is installed internally. Use `State.ownership.delegate(owner)` for setup blocks. `State.ownedBy` still works but is deprecated.
+
+`State.lifespace` is new. It suspends and resumes subscriptions created in a space. Subscriptions are revivable by default. Use `{ revivable: false }` to opt out.
+
+What can break:
+
+- Code that expected `State.ownedBy` to be the only owner mechanism. It now delegates the root ownership. Synchronous scopes behave the same.
+- Third-party observables do not join a Lifespace automatically. Use `space.hold` for them.
+
+See [Subscriptions and ownership](./subscriptions.md).
+
 ### Lazy derivations
 
 `State.to`, `StateArray.to` and `StateArray.map` now attach to their source only while observed. With no observers they compute on read.

@@ -1,5 +1,7 @@
+import { holdAmbient } from "@/ambient"
 import { Messager } from "@/Messages"
-import { Subscriptable, Unsubscribe } from "@/types"
+import { Signal } from "@/signal/Signal"
+import { ObservableOptions, Subscriptable, Unsubscribe } from "@/types"
 import { RefReadonly } from "@/ValueReference"
 
 export class EventSignal<T> implements RefReadonly<T>, Subscriptable<T> {
@@ -25,7 +27,10 @@ export class EventSignal<T> implements RefReadonly<T>, Subscriptable<T> {
     }
   }
 
-  subscribe(next: (value: T) => void): Unsubscribe { return this.messager.subscribe(next) }
+  subscribe(next: (value: T) => void, options?: ObservableOptions): Unsubscribe {
+    return holdAmbient(this, next, options, false)
+      ?? this.messager.subscribe(next, { signal: options?.signal ?? Signal.ownership.current })
+  }
 
   protected toJSON(): T { return this.value }
   protected valueOf(): T { return this.value }
