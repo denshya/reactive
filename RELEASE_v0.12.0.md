@@ -40,7 +40,6 @@ npm install @denshya/reactive@0.12.0
 - `StateReducer.fromHandlers` and `StateReducer.fromProduce` shortcuts.
 - Lazy derivations for `State.to`, `StateArray.to` and `StateArray.map`.
 - Lower allocation cost in messaging, closures and reconciliation.
-- `FlowModel.Collection` now propagates observable fields.
 
 ## Lifetimes
 
@@ -311,16 +310,6 @@ No API change in this section.
   detached derived state sees the current value.
 - `Signal.set` with an updater reads the current value through `get()`.
 
-## Fixes
-
-- `FlowModel.Collection` returned early on a non-observable property, so
-  observable fields never reached committed state. It now skips only the
-  non-observable property and continues.
-- A subscriber that threw stopped every subscriber after it. A state's other
-  observers, such as DOM bindings, missed the update. Every subscriber now runs.
-  The error is rethrown after the dispatch: one error as is, several errors as
-  an `AggregateError`.
-
 ## Build and tooling
 
 - Type declarations are built with `oxc-transform` through
@@ -336,6 +325,8 @@ No API change in this section.
 
 ## Upgrade notes
 
+- `FlowModel` and `FlowModel.Collection` were removed. Use `StateRecord` for
+  class-based state with decorated fields and actions.
 - `State.ownedBy` still works but is deprecated. Use
   `State.ownership.delegate(owner)`.
 - Every subscription created inside a `Lifespace` is revivable. There is no
