@@ -23,6 +23,7 @@ Framework agnostic, typed end to end, and small enough to use for a single field
 - Action-driven changes. Put writes behind `dispatch` or an `@action` method when a value has rules.
 - Batching built in. Group writes and notify once with the final values.
 - Lazy derivations. A derived value attaches to its source only while someone observes it.
+- State at the boundary. Helpers take plain values; `.to`, `State.combine` and `State.f` connect them to state.
 
 ## Quick Peek
 
