@@ -130,8 +130,6 @@ ypx.set("16px") // `y` becomes 16.
 y.set(15) // Does not affect `ypx`.
 ```
 
-Keep the mapping function on plain values. `to` is the boundary that connects it to the state graph; see [State at the boundary](#state-at-the-boundary).
-
 The mapping function runs when the source changes. In `0.12` and later, a fork attaches to its source only while someone observes it, and reads from the source on demand when detached. See [Batching and Derivations](./../guides/batching.md#lazy-derivations).
 
 `is` compares the value and returns an observable boolean:
@@ -164,42 +162,6 @@ const resolved = preference.remap({ system: systemTheme, default: "light" })
 ```
 
 `remap` keys are property-key values. Boolean and object states only use `default` or pass through. A literal `"default"` value uses the `default` entry for both its own case and the fallback.
-
-## State at the boundary
-
-`State` is a dependency, not a primitive value. It is not an effect wrapper either. It has its own lifecycle, subscriptions and ownership rules, so it belongs at the boundary of a feature, not inside every value helper.
-
-A helper that transforms a value takes the value, not a `State`. The state API is what connects the helper to the graph:
-
-```ts
-// Plain helper. No State import.
-const formatTemperature = (value: string) => value.trim() || "?"
-
-const celsius = new State("0")
-
-// `to` is the boundary.
-const label = celsius.to(formatTemperature)
-const summary = State.f`${celsius.to(formatTemperature)} °C`
-```
-
-Do not move the state into the helper:
-
-```ts
-// Avoid: the helper now depends on the reactive package and hides a subscription.
-const formatTemperature = (state: State<string>) =>
-  state.to(value => value.trim() || "?")
-```
-
-The second version is a derivation, not a value helper. It cannot be tested or reused without the reactive package, and the place where reactivity enters is no longer visible.
-
-Rules of thumb:
-
-1. A helper that transforms one value takes `T` and returns `U`.
-2. A helper that transforms several values takes plain values and is lifted with `State.combine` or `State.f`.
-3. A helper that writes takes a `writeonly` view or a callback, not the whole `State`.
-4. Keep `State` imports out of pure modules.
-
-`StateOrPlain<T>` is for component props that accept either a value or a source. It is not a reason to make every helper state-aware.
 
 ## Views
 
