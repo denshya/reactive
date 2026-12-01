@@ -109,16 +109,15 @@ export class State<T> extends Signal<T> {
    *   ```
    */
   to<U>(predicate: (value: T) => U): State<U> {
-    const fork = new State(predicate(this.value))
-    const source = this.subscribe(value => {
+    const fork = new State(predicate(this.get()))
+    // The fork is attached to this state only while it has observers, so forks owned by
+    // removed views do not leak. Without observers it reads from this state on demand.
+    fork.deriveFrom(this, () => predicate(this.get()), () => this.subscribe(value => {
       const newValue = predicate(value)
       if (newValue === fork.get()) return
 
       fork.set(newValue)
-    })
-    // The fork detaches from this state when its last observer leaves, so forks
-    // owned by removed views stop tracking their source instead of leaking.
-    fork.setOnEmpty(() => source.unsubscribe())
+    }))
     return fork
   }
 
@@ -203,7 +202,7 @@ export class State<T> extends Signal<T> {
   is(predicate: (value: T) => boolean): AccessorGet<boolean> & Subscriptable<boolean>
   is<U extends T>(arg1: ((value: T) => value is U) | ObservableGetter<unknown> | U): AccessorGet<boolean> & Subscriptable<boolean> {
     if (arg1 instanceof Function) {
-      return { get: () => arg1(this.value), subscribe: next => this.messager.subscribe(value => next(arg1(value))) }
+      return { get: () => arg1(this.get()), subscribe: next => this.messager.subscribe(value => next(arg1(value))) }
     }
 
     return State.combine([this, arg1], (value, arg1) => value === arg1).readonly

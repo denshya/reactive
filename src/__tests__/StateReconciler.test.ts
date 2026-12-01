@@ -143,6 +143,7 @@ describe("StateReconciler", () => {
 		expect(views.get()).toEqual([{ id: 10 }])
 
 		rows.set([rows.get()[0], { id: 2 }])
+		expect(views.get()).toEqual([{ id: 10 }, { id: 20 }])
 
 		// 1 initial + 1 genuinely new item on each level — the survivor re-derived on neither.
 		expect(innerCalls).toBe(2)

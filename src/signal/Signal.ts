@@ -1,11 +1,12 @@
 import { RefReadonly } from "@/ValueReference"
+
 import { currentOwnerSignal } from "../ownership"
 
-import { ClosureParticipant } from "./ClosureSignal"
+import { ClosureCaptor, ClosureParticipant } from "./ClosureSignal"
 
 import { Batcher, type BatchScheduler } from "../Batch"
 import { ObservableGetter, ReactiveSource } from "../Flow"
-import { Messager } from "../Messages"
+import { Messager, releaseOnAbort } from "../Messages"
 import { Observable, ObservableOptions, Subscriptable, Unsubscribe } from "../types"
 import { isObservableGetter, isObservableLike } from "../utils"
 
@@ -19,13 +20,67 @@ function asUnsubscribe(subscription: unknown): Unsubscribe {
 }
 
 
+class Derivation<T> {
+  link: Unsubscribe | null = null
+  seen: number
+
+  constructor(
+    private readonly source: Signal<any>,
+    readonly pull: () => T,
+    private readonly attach: () => Unsubscribe,
+  ) {
+    this.seen = source.version
+  }
+
+  get stale(): boolean { return this.link === null && this.seen !== this.source.version }
+
+  synced(): void { this.seen = this.source.version }
+
+  connect(): void { this.link = this.attach() }
+
+  disconnect(): void {
+    this.link?.unsubscribe()
+    this.link = null
+    this.seen = this.source.version
+  }
+}
+
 export class Signal<T> implements RefReadonly<T>, Observable<T>, Subscriptable<T> {
-  protected closureParticipant: ClosureParticipant = new ClosureParticipant
+  protected closureParticipant: ClosureParticipant | null = null
   protected messager: Messager<T> = new Messager<T>
   protected value: T
 
+  private derivation: Derivation<T> | null = null
+
+  /** @internal */
+  get version(): number {
+    if (this.derivation !== null) this.refresh()
+    return this.messager.version
+  }
+
+  /** @internal */
+  deriveFrom(source: Signal<any>, pull: () => T, attach: () => Unsubscribe): void {
+    const derivation = this.derivation = new Derivation(source, pull, attach)
+    this.messager.onActive = () => {
+      this.refresh()
+      derivation.connect()
+    }
+    this.messager.onEmpty = () => derivation.disconnect()
+  }
+
+  private refresh(): void {
+    const derivation = this.derivation
+    if (derivation === null || derivation.stale === false) return
+    this.value = derivation.pull()
+    derivation.synced()
+    this.messager.bump()
+  }
+
   /** Retrieves current `value` without side-effects. Alias to `get`. */
-  get current(): T { return this.value }
+  get current(): T {
+    if (this.derivation !== null) this.refresh()
+    return this.value
+  }
 
   constructor(initialValue: T) { this.value = initialValue }
 
@@ -39,19 +94,23 @@ export class Signal<T> implements RefReadonly<T>, Observable<T>, Subscriptable<T
    * const state3 = Signal.capture(() => state1.use() + state2.use())
    * */
   use(): T {
-    this.closureParticipant.attach()
+    if (ClosureCaptor.getCurrent() !== undefined) (this.closureParticipant ??= new ClosureParticipant).attach()
+    if (this.derivation !== null) this.refresh()
     return this.value
   }
 
   /** Retrieves current `value` without side-effects. */
-  get(): T { return this.value }
+  get(): T {
+    if (this.derivation !== null) this.refresh()
+    return this.value
+  }
   /** Sets given `newValue` or transforms current version of `value`, propagates updates to subscribers. */
   set<U extends T>(newValue: U | ((current: T) => T)): void {
-    const value = newValue instanceof Function ? newValue(this.value) : newValue
+    const value = newValue instanceof Function ? newValue(this.get()) : newValue
 
     this.value = value
     this.messager.dispatch(value)
-    this.closureParticipant.dispatch()
+    this.closureParticipant?.dispatch()
   }
 
   /** Invokes `callback` when `observable` updates. */
@@ -68,8 +127,8 @@ export class Signal<T> implements RefReadonly<T>, Observable<T>, Subscriptable<T
   /** @internal */
   setOnEmpty(callback: () => void): void { this.messager.onEmpty = callback }
 
-  protected toJSON(): T { return this.value }
-  protected valueOf(): T { return this.value }
+  protected toJSON(): T { return this.get() }
+  protected valueOf(): T { return this.get() }
 }
 
 
@@ -93,15 +152,18 @@ export namespace Signal {
     const inner = asUnsubscribe(subscription)
 
     let active = true
+    let detachAbort: (() => void) | undefined
     const unsubscribe: Unsubscribe = {
       unsubscribe() {
         if (active === false) return
         active = false
+        detachAbort?.()
+        detachAbort = undefined
         inner.unsubscribe()
       }
     }
 
-    if (signal != null) signal.addEventListener("abort", unsubscribe.unsubscribe)
+    if (signal != null) detachAbort = releaseOnAbort(signal, () => unsubscribe.unsubscribe())
     return unsubscribe
   }
 

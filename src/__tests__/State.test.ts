@@ -237,8 +237,9 @@ describe("State.remap", () => {
 
 describe("State.to detachment", () => {
 	it("detaches a fork from its source when its last subscriber leaves", () => {
+		let calls = 0
 		const source = new State(1)
-		const fork = source.to(value => value * 2)
+		const fork = source.to(value => { calls++; return value * 2 })
 
 		const first = fork.subscribe(() => { })
 		expect(fork.get()).toBe(2)
@@ -247,8 +248,66 @@ describe("State.to detachment", () => {
 		expect(fork.get()).toBe(6)
 
 		first.unsubscribe()
+		const callsBefore = calls
 		source.set(10)
-		expect(fork.get()).toBe(6) // Detached — no longer follows the source.
+		expect(calls).toBe(callsBefore) // Detached — the source no longer runs the predicate.
+		expect(fork.get()).toBe(20) // Reads from the source on demand.
+
+		const seen: number[] = []
+		const second = fork.subscribe(value => seen.push(value))
+		source.set(11)
+		expect(seen).toEqual([22]) // Attached again.
+		second.unsubscribe()
+	})
+
+	it("keeps a value that was set on a detached fork until the source changes", () => {
+		const source = new State(1)
+		const fork = source.to(value => value * 2)
+
+		fork.set(15)
+		expect(fork.get()).toBe(15)
+		source.set(4)
+		expect(fork.get()).toBe(8)
+	})
+
+	it("reads through nested detached forks", () => {
+		const source = new State(1)
+		const first = source.to(value => value * 2)
+		const second = first.to(value => value + 1)
+
+		expect(second.get()).toBe(3)
+		source.set(4)
+		expect(second.get()).toBe(9)
+	})
+
+	it("creates a nested fork from a detached source without a stale initial value", () => {
+		const source = new State(1)
+		const first = source.to(value => value * 2)
+
+		source.set(4)
+		const second = first.to(value => value + 1)
+
+		expect(second.get()).toBe(9)
+	})
+
+	it("applies an updater to the current value of a detached fork", () => {
+		const source = new State(1)
+		const fork = source.to(value => value * 2)
+
+		fork.set(value => value + 1)
+		expect(fork.get()).toBe(3)
+
+		source.set(4)
+		expect(fork.get()).toBe(8)
+	})
+
+	it("evaluates a predicate against the current value of a detached fork", () => {
+		const source = new State(1)
+		const fork = source.to(value => value * 2)
+		const large = fork.is(value => value > 5)
+
+		source.set(4)
+		expect(large.get()).toBe(true)
 	})
 
 	it("keeps a fork subscribed while it has subscribers", () => {

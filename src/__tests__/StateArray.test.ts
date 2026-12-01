@@ -29,8 +29,9 @@ describe("StateArray", () => {
 
 describe("StateArray.to detachment", () => {
   it("detaches a fork from its array when its last subscriber leaves", () => {
+    let calls = 0
     const source = new StateArray([1, 2, 3])
-    const fork = source.to(values => values.length)
+    const fork = source.to(values => { calls++; return values.length })
 
     const subscription = fork.subscribe(() => { })
     expect(fork.get()).toBe(3)
@@ -39,7 +40,26 @@ describe("StateArray.to detachment", () => {
     expect(fork.get()).toBe(4)
 
     subscription.unsubscribe()
+    const callsBefore = calls
     source.push(5)
-    expect(fork.get()).toBe(4)
+    expect(calls).toBe(callsBefore)
+    expect(fork.get()).toBe(5)
+  })
+
+  it("detaches a mapped array without subscribers and reads on demand", () => {
+    let calls = 0
+    const source = new StateArray([1, 2])
+    const mapped = source.map(value => { calls++; return value * 10 })
+    expect(calls).toBe(2)
+
+    source.set([1, 2, 3])
+    expect(calls).toBe(2)
+    expect(mapped.get()).toEqual([10, 20, 30])
+
+    const seen: number[][] = []
+    const subscription = mapped.subscribe(value => seen.push(value))
+    source.set([4])
+    expect(seen).toEqual([[40]])
+    subscription.unsubscribe()
   })
 })

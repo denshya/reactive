@@ -51,24 +51,26 @@ export class StateReconciler<T = unknown> {
  */
 export function createReconciledDerivation<T, U>(reconciler: StateReconciler<T>, predicate: (value: T, index: number, array: T[]) => U): (values: T[]) => U[] {
 	if (reconciler === StateReconciler.IDENTITY) {
-		const cache = new Map<T, U>()
+		const objects = new WeakMap<object, U>()
+		const primitives = new Map<T, U>()
+
+		const memoized = (value: T, index: number, array: T[]) => {
+			const cache = (typeof value === "object" && value !== null) || typeof value === "function" ? objects as unknown as Map<T, U> : primitives
+			let mapped = cache.get(value)
+			if (mapped === undefined) {
+				mapped = predicate(value, index, array)
+				cache.set(value, mapped)
+			}
+			return mapped
+		}
 
 		return (values: T[]) => {
-			const memoized = (value: T, index: number, array: T[]) => {
-				let mapped = cache.get(value)
-				if (mapped === undefined) {
-					mapped = predicate(value, index, array)
-					cache.set(value, mapped)
-				}
-				return mapped
-			}
-
 			const next = values.map(memoized)
 
-			if (cache.size > values.length) {
+			if (primitives.size > values.length) {
 				const alive = new Set(values)
-				for (const key of cache.keys()) {
-					if (alive.has(key as T) === false) cache.delete(key)
+				for (const key of primitives.keys()) {
+					if (alive.has(key) === false) primitives.delete(key)
 				}
 			}
 

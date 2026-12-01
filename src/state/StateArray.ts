@@ -18,14 +18,13 @@ export class StateArray<T> extends Signal<T[]> implements Iterable<T> {
    * last observer leaves.
    */
   to<U>(predicate: (value: T[]) => U): State<U> {
-    const fork = new State(predicate(this.value))
-    const source = this.subscribe(value => {
+    const fork = new State(predicate(this.get()))
+    fork.deriveFrom(this, () => predicate(this.get()), () => this.subscribe(value => {
       const newValue = predicate(value)
       if (newValue === fork.get()) return
 
       fork.set(newValue)
-    })
-    fork.setOnEmpty(() => source.unsubscribe())
+    }))
     return fork
   }
 
@@ -84,14 +83,14 @@ export class StateArray<T> extends Signal<T[]> implements Iterable<T> {
     const reconciler = this.#reconciler
     if (reconciler != null) {
       const derive = createReconciledDerivation(reconciler, predicate)
-      const mapped = new StateArray(derive(this.value))
+      const mapped = new StateArray(derive(this.get()))
       mapped.reconciler = reconciler as unknown as StateReconciler<U>
-      this.subscribe(value => mapped.set(derive(value)))
+      mapped.deriveFrom(this, () => derive(this.get()), () => this.subscribe(value => mapped.set(derive(value))))
       return mapped
     }
 
-    const mapped = new StateArray(this.value.map(predicate))
-    this.subscribe(value => mapped.set(value.map(predicate)))
+    const mapped = new StateArray(this.get().map(predicate))
+    mapped.deriveFrom(this, () => this.get().map(predicate), () => this.subscribe(value => mapped.set(value.map(predicate))))
     return mapped
   }
 
@@ -101,7 +100,7 @@ export class StateArray<T> extends Signal<T[]> implements Iterable<T> {
     return result
   }
 
-  *[Symbol.iterator](): IterableIterator<T> { yield* this.value }
+  *[Symbol.iterator](): IterableIterator<T> { yield* this.get() }
 }
 
 export namespace StateArray {
