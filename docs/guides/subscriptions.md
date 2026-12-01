@@ -175,9 +175,60 @@ visible.set(true)  // resume
 space.hold(source, render, { replay: true })
 ```
 
+`hold` options:
+
+- `replay` calls the listener with `source.get()` after a resume. It needs a source with `get`.
+- `signal` is the hard owner of the underlying subscription. It defaults to the space owner.
+
+`hold` returns an `Unsubscribe` that removes the registration for good.
+
 Every subscription created in a space is revivable. `State.capture`, `State.combine`, `StateArray.from` and the state classes register with the active space. Their output freezes while the space is suspended and catches up on resume.
 
+### Creating a space
+
+```ts
+new Lifespace()                         // Active, no owner.
+new Lifespace(false)                    // Starts suspended.
+new Lifespace(visible, controller)      // Follows `visible`, owned by `controller`.
+```
+
+The first argument is a `State<boolean>` or a plain boolean, and it defaults to `true`. The space exposes it as `space.active`. The second argument is any `Owner`, meaning an object with a `signal`.
+
+### Disposing a space
+
 A space is hard-owned by an `Ownership`. Disposing the owner disposes the space. Suspending never aborts the owner.
+
+`space.signal` is the abort signal of that ownership. `space.dispose()` releases every registration permanently and aborts `space.signal`. A space is `Disposable`, so `using` works too:
+
+```ts
+{
+  using space = new Lifespace(visible)
+  using _ = State.lifespace.delegate(space)
+
+  source.subscribe(render)
+} // Disposed here.
+```
+
+After disposal, `suspend`, `resume` and `hold` do nothing.
+
+### Keep work running while a space is suspended
+
+There is no per-subscription opt-out. Subscriptions register with the innermost delegated space. To keep some work running, such as persistence or logging, delegate a space that is never suspended around it:
+
+```ts
+const alwaysOn = new Lifespace(true, controller)
+
+using _ = State.lifespace.delegate(viewSpace)
+
+source.subscribe(render) // Pauses with `viewSpace`.
+
+{
+  using _ = State.lifespace.delegate(alwaysOn)
+  source.subscribe(persist) // Keeps running.
+}
+```
+
+You can also create that subscription outside any delegated space.
 
 ## Keep writes behind a read-only boundary
 

@@ -332,7 +332,8 @@ No API change in this section.
 - `State.ownedBy` still works but is deprecated. Use
   `State.ownership.delegate(owner)`.
 - Every subscription created inside a `Lifespace` is revivable. There is no
-  per-subscription opt-out.
+  per-subscription opt-out. To keep work running while a space is suspended,
+  delegate an always-active space around it, or create it outside any space.
 - Third-party observables are not registered with a `Lifespace` automatically.
   Use `space.hold` for them.
 - If your `tsconfig` sets `experimentalDecorators: true`, `StateRecord`
@@ -344,4 +345,4 @@ No API change in this section.
 
 ## Validation
 
-`bun test` passes: 177 tests across 18 files.
+`bun test` passes: 176 tests across 18 files.
