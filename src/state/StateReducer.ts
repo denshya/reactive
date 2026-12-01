@@ -7,7 +7,7 @@ import { State } from "./State"
 
 
 /** Pure transition from the current state and one action to the next state. */
-export type StateReducerFunction<S, A> = (state: S, action: A) => S
+export type StateReducerFunction<A, S> = (state: S, action: A) => S
 
 export interface StateReducerOptions<S> {
   /**
@@ -33,7 +33,7 @@ const strictEquals = <T>(previous: T, next: T): boolean => Object.is(previous, n
  * ```ts
  * type Action = { type: "increment" } | { type: "reset" }
  *
- * const counter = new StateReducer<number, Action>((state, action) => {
+ * const counter = new StateReducer<Action, number>((state, action) => {
  *   if (action.type === "increment") return state + 1
  *   return 0
  * }, 0)
@@ -42,15 +42,15 @@ const strictEquals = <T>(previous: T, next: T): boolean => Object.is(previous, n
  * counter.get() // 1
  * ```
  */
-export class StateReducer<S, A = void> implements AccessorGet<S>, Observable<S>, Subscriptable<S> {
-  readonly reduce: StateReducerFunction<S, A>
+export class StateReducer<A = void, S = unknown> implements AccessorGet<S>, Observable<S>, Subscriptable<S> {
+  readonly reduce: StateReducerFunction<A, S>
 
   private readonly state: State<S>
   private readonly actions: Messager<A> = new Messager<A>()
   private readonly equals: (previous: S, next: S) => boolean
   private readonly readonlyAccessor: AccessorGet<S> & Subscriptable<S>
 
-  constructor(reduce: StateReducerFunction<S, A>, initial: S, options: StateReducerOptions<S> = {}) {
+  constructor(reduce: StateReducerFunction<A, S>, initial: S, options: StateReducerOptions<S> = {}) {
     this.reduce = reduce
     this.state = new State(initial)
     this.equals = options.equals ?? strictEquals
@@ -87,7 +87,7 @@ export class StateReducer<S, A = void> implements AccessorGet<S>, Observable<S>,
    */
   onAction(listener: (action: A) => void, options?: ObservableOptions): Unsubscribe {
     const space = currentLifespace()
-    if (space != null && options?.revivable !== false) {
+    if (space != null) {
       const source: LifespaceSource<A> = {
         subscribe: (next, sourceOptions) => this.actions.subscribe(next, { signal: sourceOptions?.signal })
       }
@@ -131,19 +131,19 @@ export namespace StateReducer {
    *   | { type: "increment" }
    *   | { type: "add", amount: number }
    *
-   * const counter = StateReducer.fromHandlers<number, CounterAction>(0, {
+   * const counter = StateReducer.fromHandlers<CounterAction, number>(0, {
    *   increment: state => state + 1,
    *   add: (state, action) => state + action.amount
    * })
    * ```
    */
-  export function fromHandlers<S, A extends { type: string }>(
+  export function fromHandlers<A extends { type: string }, S = unknown>(
     initial: S,
-    handlers: StateReducerHandlerMap<S, A>,
+    handlers: StateReducerHandlerMap<A, S>,
     options?: StateReducerOptions<S>
-  ): StateReducer<S, A> {
-    return new StateReducer<S, A>((state, action) => {
-      const handler = (handlers as unknown as Record<string, StateReducerFunction<S, A> | undefined>)[action.type]
+  ): StateReducer<A, S> {
+    return new StateReducer<A, S>((state, action) => {
+      const handler = (handlers as unknown as Record<string, StateReducerFunction<A, S> | undefined>)[action.type]
       if (handler == null) return state
 
       return handler(state, action)
@@ -162,18 +162,18 @@ export namespace StateReducer {
    * ```ts
    * type TodoAction = { type: "add", title: string } | { type: "clear" }
    *
-   * const todos = StateReducer.fromProduce<string[], TodoAction>([], (draft, action) => {
+   * const todos = StateReducer.fromProduce<TodoAction, string[]>([], (draft, action) => {
    *   if (action.type === "add") draft.push(action.title)
    *   else draft.length = 0
    * })
    * ```
    */
-  export function fromProduce<S, A>(
+  export function fromProduce<A, S = unknown>(
     initial: S,
-    produce: StateReducerProducer<S, A>,
+    produce: StateReducerProducer<A, S>,
     options?: StateReducerOptions<S>
-  ): StateReducer<S, A> {
-    return new StateReducer<S, A>((state, action) => {
+  ): StateReducer<A, S> {
+    return new StateReducer<A, S>((state, action) => {
       const draft = shallowCopy(state)
       const result = produce(draft, action)
 
@@ -193,7 +193,7 @@ function shallowCopy<T>(value: T): T {
 }
 
 /** Transition map for actions discriminated by a string `type` field. */
-export type StateReducerHandlerMap<S, A extends { type: string }> = {
+export type StateReducerHandlerMap<A extends { type: string }, S> = {
   [K in A["type"]]: (state: S, action: Extract<A, { type: K }>) => S
 }
 
@@ -201,4 +201,4 @@ export type StateReducerHandlerMap<S, A extends { type: string }> = {
  * Mutation-style transition. The producer can write to `draft`, return the next
  * state, or do both. `undefined` keeps the draft.
  */
-export type StateReducerProducer<S, A> = (draft: S, action: A) => S | void
+export type StateReducerProducer<A, S> = (draft: S, action: A) => S | void

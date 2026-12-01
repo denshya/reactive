@@ -7,7 +7,7 @@ import { StateReducer } from "../state/StateReducer"
 type CounterAction = { type: "increment" } | { type: "set", value: number }
 
 function createCounter(initial = 0, equals?: (previous: number, next: number) => boolean) {
-  return new StateReducer<number, CounterAction>((state, action) => {
+  return new StateReducer<CounterAction, number>((state, action) => {
     if (action.type === "increment") return state + 1
     return action.value
   }, initial, { equals })
@@ -39,7 +39,7 @@ describe("StateReducer", () => {
   })
 
   it("does not notify when the reducer returns an equal state", () => {
-    const counter = new StateReducer<number, void>(state => state, 0)
+    const counter = new StateReducer<void, number>(state => state, 0)
     let calls = 0
 
     counter.subscribe(() => calls++)
@@ -50,7 +50,7 @@ describe("StateReducer", () => {
 
   it("uses the provided equality", () => {
     type StateShape = { value: number }
-    const reducer = new StateReducer<StateShape, { value: number }>(
+    const reducer = new StateReducer<{ value: number }, StateShape>(
       (state, action) => ({ value: action.value }),
       { value: 0 },
       { equals: (previous, next) => previous.value === next.value }
@@ -66,7 +66,7 @@ describe("StateReducer", () => {
   })
 
   it("reports every action, including equal transitions", () => {
-    const counter = new StateReducer<number, CounterAction>((state, action) => {
+    const counter = new StateReducer<CounterAction, number>((state, action) => {
       if (action.type === "increment") return state + 1
       return state
     }, 0)
@@ -142,7 +142,7 @@ describe("StateReducer", () => {
   })
 
   it("leaves the state untouched when the reducer throws", () => {
-    const reducer = new StateReducer<number, void>(() => { throw new Error("boom") }, 3)
+    const reducer = new StateReducer<void, number>(() => { throw new Error("boom") }, 3)
 
     expect(() => reducer.dispatch()).toThrow("boom")
     expect(reducer.get()).toBe(3)
@@ -155,7 +155,7 @@ describe("StateReducer.fromHandlers", () => {
     | { type: "add", amount: number }
 
   function createTypeCounter() {
-    return StateReducer.fromHandlers<number, CounterAction>(0, {
+    return StateReducer.fromHandlers<CounterAction, number>(0, {
       increment: state => state + 1,
       add: (state, action) => state + action.amount
     })
@@ -185,7 +185,7 @@ describe("StateReducer.fromProduce", () => {
   type TodoAction = { type: "add", title: string } | { type: "clear" }
 
   function createTodos(initial: string[] = []) {
-    return StateReducer.fromProduce<string[], TodoAction>(initial, (draft, action) => {
+    return StateReducer.fromProduce<TodoAction, string[]>(initial, (draft, action) => {
       if (action.type === "add") draft.push(action.title)
       else draft.length = 0
     })
@@ -213,7 +213,7 @@ describe("StateReducer.fromProduce", () => {
   })
 
   it("accepts a returned state", () => {
-    const counter = StateReducer.fromProduce<number, { type: "increment" }>(0, (draft, action) => {
+    const counter = StateReducer.fromProduce<{ type: "increment" }, number>(0, (draft, action) => {
       if (action.type === "increment") return draft + 1
     })
 
@@ -221,7 +221,7 @@ describe("StateReducer.fromProduce", () => {
   })
 
   it("uses the equality option", () => {
-    const todos = StateReducer.fromProduce<string[], TodoAction>(["one"], (draft, action) => {
+    const todos = StateReducer.fromProduce<TodoAction, string[]>(["one"], (draft, action) => {
       if (action.type === "add") draft.push(action.title)
     }, { equals: () => true })
     const values: string[][] = []

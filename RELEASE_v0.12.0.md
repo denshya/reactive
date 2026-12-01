@@ -40,7 +40,6 @@ npm install @denshya/reactive@0.12.0
 - `StateReducer.fromHandlers` and `StateReducer.fromProduce` shortcuts.
 - Lazy derivations for `State.to`, `StateArray.to` and `StateArray.map`.
 - Lower allocation cost in messaging, closures and reconciliation.
-- `FlowModel.Collection` now propagates observable fields.
 
 ## Lifetimes
 
@@ -110,14 +109,9 @@ visible.set(false) // suspend
 visible.set(true)  // resume
 ```
 
-Subscriptions created in a space are revivable by default. Opt out with:
-
-```ts
-source.subscribe(render, { revivable: false })
-```
-
-`State.capture`, `State.combine`, `StateArray.from`, `StateMap`, `StateRecord`
-and `StateReducer` actions register with the active space. Their output freezes
+Every subscription created in a space is revivable. `State.capture`,
+`State.combine`, `StateArray.from`, `StateMap`, `StateRecord` and
+`StateReducer` actions register with the active space. Their output freezes
 while suspended and catches up on resume.
 
 `space.hold` registers a third-party source explicitly:
@@ -141,7 +135,7 @@ import { StateReducer } from "@denshya/reactive"
 
 type CounterAction = { type: "increment" } | { type: "add", amount: number }
 
-const counter = new StateReducer<number, CounterAction>((state, action) => {
+const counter = new StateReducer<CounterAction, number>((state, action) => {
   if (action.type === "increment") return state + 1
   return state + action.amount
 }, 0)
@@ -173,25 +167,25 @@ const shape = new StateReducer(
 )
 ```
 
-### `StateReducer.fromHandlers`
+#### `StateReducer.fromHandlers`
 
 Turns a `switch` over `action.type` into a map. Unknown types leave the state
 unchanged and notify nobody.
 
 ```ts
-const counter = StateReducer.fromHandlers<number, CounterAction>(0, {
+const counter = StateReducer.fromHandlers<CounterAction, number>(0, {
   increment: state => state + 1,
   add: (state, action) => state + action.amount
 })
 ```
 
-### `StateReducer.fromProduce`
+#### `StateReducer.fromProduce`
 
 Passes a draft to a producer. The producer may write to the draft or return the
 next state.
 
 ```ts
-const todos = StateReducer.fromProduce<string[], TodoAction>([], (draft, action) => {
+const todos = StateReducer.fromProduce<TodoAction, string[]>([], (draft, action) => {
   if (action.type === "add") draft.push(action.title)
   else draft.length = 0
 })
@@ -207,7 +201,9 @@ A class whose fields carry state and whose methods carry actions. The class
 itself defines the shape.
 
 ```ts
-import { StateRecord, local, action } from "@denshya/reactive"
+import { StateRecord } from "@denshya/reactive"
+
+const { local, action } = StateRecord
 
 class Counter extends StateRecord {
   @local accessor count = 0
@@ -248,7 +244,7 @@ JSON.stringify(counter) // {"count":4,"label":"incremented"}
 const restored = Counter.fromJSON({ count: 7 })
 ```
 
-### Decorators
+#### Decorators
 
 `@local` and `@action` follow standard decorators. That requires
 `experimentalDecorators: false` and `useDefineForClassFields: true`.
@@ -313,12 +309,6 @@ No API change in this section.
   detached derived state sees the current value.
 - `Signal.set` with an updater reads the current value through `get()`.
 
-## Fixes
-
-- `FlowModel.Collection` returned early on a non-observable property, so
-  observable fields never reached committed state. It now skips only the
-  non-observable property and continues.
-
 ## Build and tooling
 
 - Type declarations are built with `oxc-transform` through
@@ -334,11 +324,13 @@ No API change in this section.
 
 ## Upgrade notes
 
+- `FlowModel` and `FlowModel.Collection` were removed. Use `StateRecord` for
+  class-based state with decorated fields and actions.
 - `State.ownedBy` still works but is deprecated. Use
   `State.ownership.delegate(owner)`.
-- Subscriptions created inside a `Lifespace` are revivable by default. Pass
-  `{ revivable: false }` when a subscription must keep running while the space
-  is suspended.
+- Every subscription created inside a `Lifespace` is revivable. There is no
+  per-subscription opt-out. To keep work running while a space is suspended,
+  delegate an always-active space around it, or create it outside any space.
 - Third-party observables are not registered with a `Lifespace` automatically.
   Use `space.hold` for them.
 - If your `tsconfig` sets `experimentalDecorators: true`, `StateRecord`
@@ -350,4 +342,4 @@ No API change in this section.
 
 ## Validation
 
-`bun test` passes: 177 tests across 18 files.
+`bun test` passes: 175 tests across 17 files.

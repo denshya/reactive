@@ -10,8 +10,6 @@ export interface Subscriptable<T> { subscribe: (listener: (value: T) => void) =>
 export interface Observable<T> { [Symbol.subscribe](listener: (value: T) => void): Unsubscribe }
 export interface ObservableOptions {
   signal?: AbortSignal
-  /** When false, the subscription is not registered with the ambient `Lifespace`. */
-  revivable?: boolean
 }
 
 export type ObservableLike<T> = Subscriptable<T> | Observable<T>

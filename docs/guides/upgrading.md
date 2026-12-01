@@ -22,7 +22,7 @@ See [State Reducer](./../state-management/reducer.md) and [State Record](./../st
 
 `State.ownership` is installed internally. Use `State.ownership.delegate(owner)` for setup blocks. `State.ownedBy` still works but is deprecated.
 
-`State.lifespace` is new. It suspends and resumes subscriptions created in a space. Subscriptions are revivable by default. Use `{ revivable: false }` to opt out.
+`State.lifespace` is new. It suspends and resumes every subscription created in a space.
 
 What can break:
 
@@ -62,9 +62,11 @@ See [Batching and Derivations](./batching.md#lazy-derivations).
 
 Legacy decorator signatures still work, so a project that keeps `experimentalDecorators: true` can use `StateRecord` without changing its config.
 
-### `FlowModel.Collection`
+### `FlowModel` removed
 
-`FlowModel.Collection` returned early on a non-observable property, so observable fields never reached committed state. It now skips only the non-observable property and continues.
+`FlowModel` and `FlowModel.Collection` are removed. `StateRecord` replaces the class-based model with decorated fields and actions.
+
+See [State Record](./../state-management/record.md).
 
 ## Version lines
 

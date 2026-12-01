@@ -2,7 +2,7 @@ import { Batcher } from "./Batch"
 import { CallbackList, type CallbackSlot } from "./CallbackList"
 import { ObservableOptions, Unsubscribe } from "./types"
 
-/** Releases on abort and returns a detach function for manual cleanup. */
+/** Releases on abort and returns a detach function for manual cleanup. @internal */
 export function releaseOnAbort(signal: AbortSignal, release: () => void): () => void {
   if (signal.aborted) {
     release()

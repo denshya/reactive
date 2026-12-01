@@ -38,6 +38,20 @@ count.set(current => current + 1)
 
 `set` accepts a value or an updater function. It notifies subscribers after the value changes.
 
+`copy` reads another source once and sets its value. It accepts anything with `get()` or a `{ current }` ref. It does not stay linked.
+
+```ts
+const draft = new State("")
+draft.copy(savedTitle) // One-time read of `savedTitle`.
+```
+
+`sets` is the linked version in the other direction. It pushes every later update of this state into another one, and returns an `Unsubscribe`:
+
+```ts
+const link = title.sets(draft) // `draft` follows `title` from now on.
+link.unsubscribe()
+```
+
 `State` does not compare values. Two writes of the same value notify twice. Use `StateReducer` with an `equals` option when you need change detection, or guard the write yourself.
 
 ## Subscribe
