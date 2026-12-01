@@ -11,7 +11,7 @@ import { StateReducer } from "@denshya/reactive"
 
 type CounterAction = { type: "increment" } | { type: "add", amount: number }
 
-const counter = new StateReducer<number, CounterAction>((state, action) => {
+const counter = new StateReducer<CounterAction, number>((state, action) => {
   if (action.type === "increment") return state + 1
   return state + action.amount
 }, 0)
@@ -20,6 +20,17 @@ counter.dispatch({ type: "increment" }) // 1
 counter.dispatch({ type: "add", amount: 5 }) // 6
 counter.get() // 6
 ```
+
+The action type comes first. The state type is optional. Omit both type arguments to let TypeScript infer the state from the reducer and the initial value:
+
+```ts
+const counter = new StateReducer((state: number, action: CounterAction) => {
+  if (action.type === "increment") return state + 1
+  return state + action.amount
+}, 0)
+```
+
+When you pass only the action type, the state type defaults to `any`. Pass both for a precise state type.
 
 ## Why a reducer
 
@@ -82,7 +93,7 @@ Most reducers are a switch over `action.type`. `fromHandlers` turns that switch 
 ```ts
 type CounterAction = { type: "increment" } | { type: "add", amount: number }
 
-const counter = StateReducer.fromHandlers<number, CounterAction>(0, {
+const counter = StateReducer.fromHandlers<CounterAction, number>(0, {
   increment: state => state + 1,
   add: (state, action) => state + action.amount
 })
@@ -97,7 +108,7 @@ Not every reducer reads well as a pure return. `fromProduce` passes a draft to a
 ```ts
 type TodoAction = { type: "add", title: string } | { type: "clear" }
 
-const todos = StateReducer.fromProduce<string[], TodoAction>([], (draft, action) => {
+const todos = StateReducer.fromProduce<TodoAction, string[]>([], (draft, action) => {
   if (action.type === "add") draft.push(action.title)
   else draft.length = 0
 })
@@ -121,13 +132,13 @@ JSON.stringify(counter) // 6
 ## API
 
 ```ts
-type StateReducerFunction<S, A> = (state: S, action: A) => S
+type StateReducerFunction<A, S> = (state: S, action: A) => S
 
 interface StateReducerOptions<S> {
   equals?: (previous: S, next: S) => boolean
 }
 
-class StateReducer<S, A = void> {
+class StateReducer<A = void, S = any> {
   dispatch(action: A): S
   get(): S
   get current(): S

@@ -66,7 +66,7 @@ import { StateReducer } from "@denshya/reactive"
 
 type Action = { type: "increment" } | { type: "reset" }
 
-const counter = new StateReducer<number, Action>((state, action) => {
+const counter = new StateReducer<Action, number>((state, action) => {
   return action.type === "increment" ? state + 1 : 0
 }, 0)
 

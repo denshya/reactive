@@ -332,7 +332,7 @@ describe("Lifespace", () => {
 
   it("pauses and resumes reducer actions", () => {
     using space = new Lifespace
-    const reducer = new StateReducer<number, void>(state => state + 1, 0)
+    const reducer = new StateReducer<void, number>(state => state + 1, 0)
     const seen: number[] = []
 
     {

@@ -46,7 +46,7 @@ import { StateReducer, StateRecord } from "@denshya/reactive"
 
 const { local, action } = StateRecord
 
-const counter = StateReducer.fromHandlers<number, { type: "increment" }>(0, {
+const counter = StateReducer.fromHandlers<{ type: "increment" }, number>(0, {
   increment: state => state + 1
 })
 
