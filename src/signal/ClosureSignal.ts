@@ -26,6 +26,11 @@ export class ClosureCaptor {
 
   constructor(private readonly closure: () => void) { }
 
+  private static flush(captor: ClosureCaptor): void {
+    captor.pending = false
+    captor.capture()
+  }
+
   captureBatched(): void {
     if (Batcher.isBatching() === false) {
       this.capture()
@@ -35,10 +40,7 @@ export class ClosureCaptor {
     if (this.pending) return
 
     this.pending = true
-    Batcher.enqueue(this, () => {
-      this.pending = false
-      this.capture()
-    })
+    Batcher.enqueue(this, ClosureCaptor.flush)
   }
 
   capture(): void {
@@ -66,6 +68,8 @@ export class ClosureCaptor {
 
 export class ClosureParticipant {
   private readonly dependencies: ClosureDependencies = new Set
+  private readonly dispatchBuffers: ClosureCaptor[][] = []
+  private dispatchDepth = 0
 
   /** Attaches this participant to the current closure captor. */
   attach(): void {
@@ -78,8 +82,18 @@ export class ClosureParticipant {
 
   /** Executes previously attached captors. */
   dispatch(): void {
-    for (const subscriber of [...this.dependencies]) {
-      subscriber.captureBatched()
+    if (this.dependencies.size === 0) return
+
+    const depth = this.dispatchDepth++
+    const buffer = this.dispatchBuffers[depth] ??= []
+
+    let length = 0
+    try {
+      for (const dependency of this.dependencies) buffer[length++] = dependency
+      for (let index = 0; index < length; index++) buffer[index]!.captureBatched()
+    } finally {
+      for (let index = 0; index < length; index++) buffer[index] = undefined as never
+      this.dispatchDepth = depth
     }
   }
 }

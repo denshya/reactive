@@ -12,10 +12,17 @@ export class EventSignal<T> implements RefReadonly<T>, Subscriptable<T> {
 
   get(): T { return this.value }
   set(newValue: T | ((current: T) => T)): void {
-    const value = newValue instanceof Function ? newValue(this.value) : newValue
+    if (typeof newValue === "function") {
+      const value = (newValue as Function)(this.value)
 
-    this.value = value
-    this.messager.dispatch(value)
+      this.value = value
+      this.messager.dispatch(value)
+    } else {
+      const value = newValue
+
+      this.value = value
+      this.messager.dispatch(value)
+    }
   }
 
   subscribe(next: (value: T) => void): Unsubscribe { return this.messager.subscribe(next) }

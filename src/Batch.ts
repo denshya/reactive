@@ -10,8 +10,10 @@ interface BatchCompletion {
   reject: (reason?: any) => void
 }
 
+type BatchFlush = (key: object) => void
+
 export class Batcher {
-  private static readonly queue = new OffsetMap<object, () => void>()
+  private static readonly queue = new OffsetMap<object, BatchFlush>()
   private static readonly completions: BatchCompletion[] = []
   private static completionPointer = 0
 
@@ -25,9 +27,9 @@ export class Batcher {
   // Queues one flush per `key`. A stable key keeps repeated writes from the same
   // signal or closure from producing more than one notification.
   /** @internal */
-  static enqueue(key: object, flush: () => void): void {
-    if (Batcher.isBatching()) Batcher.queue.set(key, flush)
-    else flush()
+  static enqueue<T extends object>(key: T, flush: (key: T) => void): void {
+    if (Batcher.isBatching()) Batcher.queue.set(key, flush as BatchFlush)
+    else flush(key)
   }
 
   /**
@@ -119,11 +121,12 @@ export class Batcher {
         const end = queue.tail
 
         for (let index = queue.head; index < end; index += 2) {
-          const flush = queue.entries[index + 1] as () => void
+          const key = queue.entries[index] as object
+          const flush = queue.entries[index + 1] as BatchFlush
           queue.head = index + 2
 
           try {
-            flush()
+            flush(key)
           } catch (error) {
             failure ??= { error }
           }

@@ -1,8 +1,40 @@
 import { Batcher } from "./Batch"
+import { CallbackList, type CallbackSlot } from "./CallbackList"
 import { ObservableOptions, Unsubscribe } from "./types"
 
+/** Releases on abort and returns a detach function for manual cleanup. */
+export function releaseOnAbort(signal: AbortSignal, release: () => void): () => void {
+  if (signal.aborted) {
+    release()
+    return () => { }
+  }
+
+  signal.addEventListener("abort", release, { once: true })
+  return () => signal.removeEventListener("abort", release)
+}
+
+const NO_SUBSCRIPTION: Unsubscribe = { unsubscribe() { } }
+
+class MessageSubscription implements CallbackSlot, Unsubscribe {
+  index = 0
+  active = true
+  private detachAbort?: () => void
+
+  constructor(private readonly messager: Messager<any>) { }
+
+  listenTo(signal: AbortSignal): void {
+    this.detachAbort = releaseOnAbort(signal, () => this.unsubscribe())
+  }
+
+  unsubscribe(): void {
+    this.detachAbort?.()
+    this.detachAbort = undefined
+    this.messager.release(this)
+  }
+}
+
 export class Messager<T> {
-  private readonly callbacks = new Set<(value: T) => void>()
+  private readonly callbacks = new CallbackList<T>()
 
   private pending = false
   private declare pendingValue: T
@@ -13,10 +45,23 @@ export class Messager<T> {
    * @internal
    */
   onEmpty?: () => void
+  /** @internal */
+  onActive?: () => void
+  #version = 0
+  /** @internal */
+  get version(): number { return this.#version }
+  /** @internal */
+  bump(): void { this.#version++ }
+
+  private static flush<T>(messager: Messager<T>): void {
+    messager.pending = false
+    messager.callbacks.dispatch(messager.pendingValue)
+  }
 
   dispatch(value: T): void {
+    this.#version++
     if (Batcher.isBatching() === false) {
-      this.callbacks.forEach(callback => callback(value))
+      this.callbacks.dispatch(value)
       return
     }
 
@@ -24,32 +69,29 @@ export class Messager<T> {
     if (this.pending) return
 
     this.pending = true
-    Batcher.enqueue(this, () => {
-      this.pending = false
-      this.callbacks.forEach(callback => callback(this.pendingValue))
-    })
+    Batcher.enqueue(this, Messager.flush)
   }
 
   subscribe(next: (value: T) => void, options?: ObservableOptions): Unsubscribe {
+    const signal = options?.signal
     // An already aborted signal can never fire, so such a subscription would never
     // be released by it. Subscribe to nothing instead of leaking the callback.
-    if (options?.signal?.aborted) {
-      return { unsubscribe: () => { } }
-    }
-
-    this.callbacks.add(next)
+    if (signal != null && signal.aborted) return NO_SUBSCRIPTION
 
     // No FinalizationRegistry here: it would only fire once this messager is already
     // garbage, while taxing every subscription with a registration and every mass
     // disposal with a GC-time callback storm. Subscriptions die with their source.
-    let unsubscribe = () => {
-      this.callbacks.delete(next)
-      unsubscribe = () => { }
-      if (this.callbacks.size === 0) this.onEmpty?.()
-    }
-    options?.signal?.addEventListener("abort", unsubscribe)
+    const subscription = new MessageSubscription(this)
+    if (this.callbacks.size === 0) this.onActive?.()
+    this.callbacks.add(next, subscription)
+    if (signal != null) subscription.listenTo(signal)
 
-    return { unsubscribe }
+    return subscription
+  }
+
+  /** @internal */
+  release(slot: CallbackSlot): void {
+    if (this.callbacks.remove(slot) && this.callbacks.size === 0) this.onEmpty?.()
   }
 
   protected toJSON(): void { }
