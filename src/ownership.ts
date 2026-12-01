@@ -6,21 +6,22 @@ export interface Owner { readonly signal: AbortSignal }
 /** A cleanup accepted by `Ownership.add`. */
 export type OwnershipRelease = Unsubscribe | Disposable | (() => void)
 
-const owners: AbortSignal[] = []
+/** Owners are kept as given: `signal` is read only when work registers, so a lazy owner allocates nothing until then. */
+const owners: Owner[] = []
 
 /** Sets the ambient subscription owner for the current synchronous scope. */
 export function ownedBy(owner: Owner): Disposable {
-  return delegateOwner(owner.signal)
+  return delegateOwner(owner)
 }
 
 /** Returns the ambient subscription owner for the current synchronous scope. */
 export function currentOwnerSignal(): AbortSignal | undefined {
-  return owners.at(-1)
+  return owners.at(-1)?.signal
 }
 
 /** @internal */
-export function delegateOwner(signal: AbortSignal): Disposable {
-  owners.push(signal)
+export function delegateOwner(owner: Owner): Disposable {
+  owners.push(owner)
   let disposed = false
 
   return {
@@ -28,7 +29,7 @@ export function delegateOwner(signal: AbortSignal): Disposable {
       if (disposed) return
       disposed = true
 
-      const index = owners.lastIndexOf(signal)
+      const index = owners.lastIndexOf(owner)
       if (index !== -1) owners.splice(index, 1)
     }
   }
@@ -65,9 +66,12 @@ export class Ownership implements Disposable {
   /** The ambient owner, or this ownership when no delegate is active. */
   get current(): AbortSignal { return currentOwnerSignal() ?? this.signal }
 
-  /** Installs an ambient owner for a synchronous scope. */
+  /**
+   * Installs an ambient owner for a synchronous scope. `owner.signal` is read
+   * when work registers with the owner, not when it is delegated.
+   */
   delegate(owner?: Owner): Disposable {
-    return delegateOwner(owner?.signal ?? this.signal)
+    return delegateOwner(owner ?? this)
   }
 
   /**

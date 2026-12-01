@@ -60,6 +60,25 @@ describe("Ownership", () => {
     expect(released).toBe(true)
   })
 
+  it("reads a delegated owner's signal only when work registers", () => {
+    let reads = 0
+    const controller = new AbortController()
+    const owner = { get signal() { reads++; return controller.signal } }
+    const state = new State(0)
+    const seen: number[] = []
+
+    {
+      using _ = State.ownership.delegate(owner)
+      expect(reads).toBe(0)
+      state.subscribe(value => seen.push(value))
+    }
+
+    expect(reads).toBeGreaterThan(0)
+    controller.abort()
+    state.set(1)
+    expect(seen).toEqual([])
+  })
+
   it("delegates an ambient owner without aborting it", () => {
     const owner = new Ownership
     const state = new State(0)

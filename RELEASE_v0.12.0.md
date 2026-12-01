@@ -64,7 +64,8 @@ source.subscribe(render)
 ```
 
 `delegate` installs an ambient owner and restores the previous one on exit. It
-does not abort the owner.
+does not abort the owner. The owner's `signal` is read only when work registers
+with it, so an owner can create its signal lazily.
 
 A child ownership aborts with its parent:
 
@@ -353,4 +354,4 @@ No API change in this section.
 
 ## Validation
 
-`bun test` passes: 179 tests across 18 files.
+`bun test` passes: 180 tests across 18 files.
