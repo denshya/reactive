@@ -120,24 +120,6 @@ describe("Lifespace", () => {
     expect(seen).toEqual([1, 2])
   })
 
-  it("keeps an opt-out subscription out of the space", () => {
-    using space = new Lifespace
-    const source = new State(0)
-    const seen: number[] = []
-    let subscription!: { unsubscribe(): void }
-
-    {
-      using _ = State.lifespace.delegate(space)
-      subscription = source.subscribe(value => seen.push(value), { revivable: false })
-    }
-
-    space.suspend()
-    source.set(1)
-    subscription.unsubscribe()
-
-    expect(seen).toEqual([1])
-  })
-
   it("does not replay event signals on resume", () => {
     using space = new Lifespace
     const event = new EventSignal(0)

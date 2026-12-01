@@ -52,7 +52,7 @@ export function holdAmbient<T>(
   replay: boolean,
 ): Unsubscribe | undefined {
   const space = currentLifespace()
-  if (space == null || options?.revivable === false) return undefined
+  if (space == null) return undefined
   return space.hold(source, listener, { replay, signal: options?.signal })
 }
 

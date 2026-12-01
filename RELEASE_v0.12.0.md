@@ -110,14 +110,9 @@ visible.set(false) // suspend
 visible.set(true)  // resume
 ```
 
-Subscriptions created in a space are revivable by default. Opt out with:
-
-```ts
-source.subscribe(render, { revivable: false })
-```
-
-`State.capture`, `State.combine`, `StateArray.from`, `StateMap`, `StateRecord`
-and `StateReducer` actions register with the active space. Their output freezes
+Every subscription created in a space is revivable. `State.capture`,
+`State.combine`, `StateArray.from`, `StateMap`, `StateRecord` and
+`StateReducer` actions register with the active space. Their output freezes
 while suspended and catches up on resume.
 
 `space.hold` registers a third-party source explicitly:
@@ -336,9 +331,8 @@ No API change in this section.
 
 - `State.ownedBy` still works but is deprecated. Use
   `State.ownership.delegate(owner)`.
-- Subscriptions created inside a `Lifespace` are revivable by default. Pass
-  `{ revivable: false }` when a subscription must keep running while the space
-  is suspended.
+- Every subscription created inside a `Lifespace` is revivable. There is no
+  per-subscription opt-out.
 - Third-party observables are not registered with a `Lifespace` automatically.
   Use `space.hold` for them.
 - If your `tsconfig` sets `experimentalDecorators: true`, `StateRecord`

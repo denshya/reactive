@@ -29,7 +29,7 @@ export class StateMap<K, V> extends Map<K, V> implements Subscriptable<Map<K, V>
 
   subscribe(listener: (value: Map<K, V>) => void, options?: ObservableOptions): Unsubscribe {
     const space = currentLifespace()
-    if (space != null && options?.revivable !== false) {
+    if (space != null) {
       const source: LifespaceSource<Map<K, V>> = {
         get: () => new Map(this),
         subscribe: (next, sourceOptions) => this.messager.subscribe(next, { signal: sourceOptions?.signal })
