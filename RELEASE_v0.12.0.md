@@ -203,7 +203,9 @@ A class whose fields carry state and whose methods carry actions. The class
 itself defines the shape.
 
 ```ts
-import { StateRecord, local, action } from "@denshya/reactive"
+import { StateRecord } from "@denshya/reactive"
+
+const { local, action } = StateRecord
 
 class Counter extends StateRecord {
   @local accessor count = 0
