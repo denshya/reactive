@@ -219,7 +219,7 @@ State.use(signalLike)
 /** Subscribes to any Signal-like structure. */
 State.subscribe(signalLike, () => {...})
 /** Subscribes to any Signal-like structure and invokes `callback` immediately once. */
-State.subscribeImmediate(signalLike, () => {...})
+State.subscribeAndRun(signalLike, () => {...})
 ```
 
 ## `StateArray`
@@ -248,7 +248,7 @@ However, you can still use `State` with arrays by using `$[index]`, it will stil
 
 ## `StateMap`
 
-A `Map` that notifies subscribers after every mutation. It implements `subscribe` and `subscribeImmediate`, so `State.batch` applies to it too.
+A `Map` that notifies subscribers after every mutation. It implements `subscribe` and `subscribeAndRun`, so `State.batch` applies to it too.
 
 ```ts
 import { State, StateMap } from "@denshya/reactive"

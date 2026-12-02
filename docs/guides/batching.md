@@ -113,7 +113,7 @@ Behavior to know about:
 
 - With no observers, the mapping function does not run on every source change. It runs when the derived value is read.
 - A manual `fork.set()` value persists while the source is unchanged. The next source change makes the fork stale, and the following read pulls the derived value from the source.
-- `subscribeImmediate` reads through `get()`, so it sees the fresh derived value.
+- `subscribeAndRun` reads through `get()`, so it sees the fresh derived value.
 - The fork detaches when its last subscriber leaves. A removed view does not keep its source alive.
 
 > [!TIP]

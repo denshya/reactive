@@ -40,9 +40,16 @@ export class StateMap<K, V> extends Map<K, V> implements Subscriptable<Map<K, V>
 
     return this.messager.subscribe(listener, { signal: options?.signal ?? Signal.ownership.current })
   }
-  subscribeImmediate(listener: (value: Map<K, V>) => void, options?: ObservableOptions): Unsubscribe {
-    if (!options?.signal?.aborted) listener(this)
+  /** Subscribes to updates and calls the `listener` with the current map. */
+  subscribeAndRun(listener: (value: Map<K, V>) => void, options?: ObservableOptions): Unsubscribe {
+    const signal = options?.signal ?? Signal.ownership.current
+    if (signal.aborted !== true) listener(this)
+
     return this.subscribe(listener, options)
+  }
+  /** @deprecated Use `subscribeAndRun`. */
+  subscribeImmediate(listener: (value: Map<K, V>) => void, options?: ObservableOptions): Unsubscribe {
+    return this.subscribeAndRun(listener, options)
   }
 
   override clear(): void {

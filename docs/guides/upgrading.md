@@ -67,6 +67,15 @@ Legacy decorator signatures still work, so a project that keeps `experimentalDec
 
 See [State Record](./../state-management/record.md).
 
+### `subscribeImmediate` renamed
+
+`subscribeImmediate` is now `subscribeAndRun` on `State`, `StateMap` and the static `State` helper. The old name still works but is deprecated.
+
+```ts
+state.subscribeAndRun(render)
+State.subscribeAndRun(source, render)
+```
+
 ## Version lines
 
 | Line | Package | Notes |

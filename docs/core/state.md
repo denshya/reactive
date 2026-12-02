@@ -69,7 +69,7 @@ All subscriptions return an object with `unsubscribe()`. This follows the Observ
 Subscribe immediately, with one call for the current value:
 
 ```ts
-const subscription = count.subscribeImmediate(value => {
+const subscription = count.subscribeAndRun(value => {
   console.log(value) // Runs now, then on every change.
 })
 ```
@@ -259,14 +259,16 @@ State.use(thirdPartyObservable) // Read inside a capture.
 
 `State.get` and `State.use` accept states, signals, observable-like objects, getters and plain values.
 
-### `State.subscribe` and `State.subscribeImmediate`
+### `State.subscribe` and `State.subscribeAndRun`
 
 Subscribe to any source, not only `State`:
 
 ```ts
 State.subscribe(source, console.log)
-State.subscribeImmediate(source, console.log)
+State.subscribeAndRun(source, console.log)
 ```
+
+`subscribeImmediate` is a deprecated alias for `subscribeAndRun`.
 
 ### `State.batch`
 

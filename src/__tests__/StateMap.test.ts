@@ -66,7 +66,16 @@ describe("StateMap", () => {
     expect(map.size).toBe(0)
   })
 
-  it("should call the listener immediately with subscribeImmediate", () => {
+  it("should call the listener immediately with subscribeAndRun", () => {
+    const map = new StateMap([["a", 1]])
+    let seen: Map<string, number> | undefined
+
+    map.subscribeAndRun(value => seen = value)
+
+    expect(seen).toBe(map)
+  })
+
+  it("keeps subscribeImmediate as a deprecated alias", () => {
     const map = new StateMap([["a", 1]])
     let seen: Map<string, number> | undefined
 
