@@ -265,11 +265,6 @@ export namespace State {
     return subscribeAndRun(value, callback, options)
   }
 
-  /** @deprecated Use `State.ownership.delegate`. */
-  export function ownedBy(owner: Owner): Disposable {
-    return State.ownership.delegate(owner)
-  }
-
   /**
    * Captures usage of `use`.
    * 

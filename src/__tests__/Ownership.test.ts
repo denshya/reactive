@@ -154,7 +154,7 @@ describe("State subscription ownership", () => {
     const seen: number[] = []
 
     {
-      using _ = State.ownedBy({ signal: controller.signal })
+      using _ = State.ownership.delegate({ signal: controller.signal })
       state.subscribe(value => seen.push(value))
     }
 
@@ -172,11 +172,11 @@ describe("State subscription ownership", () => {
     const seen: string[] = []
 
     {
-      using _ = State.ownedBy({ signal: outer.signal })
+      using _ = State.ownership.delegate({ signal: outer.signal })
       state.subscribe(() => seen.push("outer"))
 
       {
-        using _ = State.ownedBy({ signal: inner.signal })
+        using _ = State.ownership.delegate({ signal: inner.signal })
         state.subscribe(() => seen.push("inner"))
       }
 
@@ -201,7 +201,7 @@ describe("State subscription ownership", () => {
     const explicit = new AbortController()
     const seen: number[] = []
 
-    using _ = State.ownedBy({ signal: ambient.signal })
+    using _ = State.ownership.delegate({ signal: ambient.signal })
     state.subscribe(value => seen.push(value), { signal: explicit.signal })
 
     explicit.abort()
@@ -218,7 +218,7 @@ describe("State subscription ownership", () => {
     const seen: number[] = []
 
     {
-      using _ = State.ownedBy({ signal: controller.signal })
+      using _ = State.ownership.delegate({ signal: controller.signal })
       State.subscribe(state, value => seen.push(value))
     }
 
@@ -235,7 +235,7 @@ describe("State subscription ownership", () => {
     const explicit = new AbortController()
     const seen: number[] = []
 
-    using _ = State.ownedBy({ signal: ambient.signal })
+    using _ = State.ownership.delegate({ signal: ambient.signal })
     State.subscribe(state, value => seen.push(value), { signal: explicit.signal })
 
     explicit.abort()
@@ -283,7 +283,7 @@ describe("State capture ownership", () => {
     let doubled!: State<number>
 
     {
-      using _ = State.ownedBy({ signal: controller.signal })
+      using _ = State.ownership.delegate({ signal: controller.signal })
       doubled = State.capture(() => source.use() * 2)
     }
 

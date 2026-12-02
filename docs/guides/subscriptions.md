@@ -84,8 +84,6 @@ controller.abort()
 
 `delegate` installs an ambient owner for the synchronous block and restores the previous one on exit. It does not abort the owner. The controller still decides when the subscriptions end.
 
-`State.ownedBy` is a deprecated alias for `State.ownership.delegate`.
-
 A child ownership aborts with its parent:
 
 ```ts

@@ -20,13 +20,12 @@ See [State Reducer](./../state-management/reducer.md) and [State Record](./../st
 
 ### Ownership and Lifespace
 
-`State.ownership` is installed internally. Use `State.ownership.delegate(owner)` for setup blocks. `State.ownedBy` still works but is deprecated.
+`State.ownership` is installed internally. Use `State.ownership.delegate(owner)` for setup blocks.
 
 `State.lifespace` is new. It suspends and resumes every subscription created in a space.
 
 What can break:
 
-- Code that expected `State.ownedBy` to be the only owner mechanism. It now delegates the root ownership. Synchronous scopes behave the same.
 - Third-party observables do not join a Lifespace automatically. Use `space.hold` for them.
 
 See [Subscriptions and ownership](./subscriptions.md).

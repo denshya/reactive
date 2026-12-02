@@ -9,11 +9,6 @@ export type OwnershipRelease = Unsubscribe | Disposable | (() => void)
 /** Owners are kept as given: `signal` is read only when work registers, so a lazy owner allocates nothing until then. */
 const owners: Owner[] = []
 
-/** Sets the ambient subscription owner for the current synchronous scope. */
-export function ownedBy(owner: Owner): Disposable {
-  return delegateOwner(owner)
-}
-
 /** Returns the ambient subscription owner for the current synchronous scope. */
 export function currentOwnerSignal(): AbortSignal | undefined {
   return owners.at(-1)?.signal
