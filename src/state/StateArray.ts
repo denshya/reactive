@@ -1,4 +1,3 @@
-import type { Lifespace } from "@/lifespace"
 import { Signal } from "@/signal/Signal"
 
 import { State } from "./State"
@@ -8,10 +7,6 @@ import { ReactiveSource } from "../Flow"
 
 
 export class StateArray<T> extends Signal<T[]> implements Iterable<T> {
-  /** Soft lifetime root. Mirrors `State.lifespace`. */
-  static get lifespace(): Lifespace { return State.lifespace }
-  static set lifespace(value: Lifespace) { State.lifespace = value }
-
   constructor(init: ReactiveSource<T[]> = []) {
     super(Signal.get(init))
     Signal.subscribe(init, value => this.set(value))

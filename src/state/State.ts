@@ -1,8 +1,6 @@
 import { Primitive } from "type-fest"
 
-import { currentLifespace } from "@/ambient"
 import { ExtractGetable, ObservableGetter } from "@/Flow"
-import { Lifespace } from "@/lifespace"
 import { type Owner } from "@/ownership"
 import createReactiveSelector, { ReactiveSelector } from "@/ReactiveAccessor"
 import { ClosureCaptor } from "@/signal/ClosureSignal"
@@ -27,20 +25,10 @@ function readRemapValue(value: unknown): unknown {
 
 
 export class State<T> extends Signal<T> {
-  private static installedLifespace: Lifespace | null = null
-
-  /** Soft lifetime root. Shared by every state subclass. */
-  static get lifespace(): Lifespace {
-    return State.installedLifespace ??= new Lifespace
-  }
-  static set lifespace(value: Lifespace) {
-    State.installedLifespace = value
-  }
-
   /** Subscribes to updates and calls the `callback` with the current value. */
   subscribeAndRun(callback: (value: T) => void, options?: ObservableOptions): Unsubscribe {
     const signal = options?.signal ?? Signal.ownership.current
-    if (signal.aborted !== true) callback(this.get())
+    if (signal?.aborted !== true) callback(this.get())
 
     return this.subscribe(callback, options)
   }
@@ -250,7 +238,7 @@ export namespace State {
     const result = State.subscribe(value, callback, options)
 
     const signal = options?.signal ?? Signal.ownership.current
-    if (signal.aborted) return result
+    if (signal?.aborted) return result
 
     const unwrappedValue = State.get(value)
     if (unwrappedValue === value && unwrappedValue instanceof Object && isObservableLike(unwrappedValue)) {
@@ -279,14 +267,9 @@ export namespace State {
     const captor = new ClosureCaptor(() => state.set(closure()))
     captor.capture()
 
-    const space = currentLifespace()
-    if (space != null) space.addCaptor(captor)
-
-    const ownerSignal = owner?.signal ?? (space == null ? Signal.ownership.current : undefined)
-    if (ownerSignal != null) {
-      if (ownerSignal.aborted) ClosureCaptor.dispose(captor)
-      else ownerSignal.addEventListener("abort", () => ClosureCaptor.dispose(captor), { once: true })
-    }
+    const ownerSignal = owner?.signal ?? Signal.ownership.current
+    if (ownerSignal?.aborted) ClosureCaptor.dispose(captor)
+    else ownerSignal?.addEventListener("abort", () => ClosureCaptor.dispose(captor), { once: true })
 
     return state
   }

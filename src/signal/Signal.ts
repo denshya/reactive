@@ -1,6 +1,5 @@
 import { RefReadonly } from "@/ValueReference"
 
-import { holdAmbient } from "../ambient"
 import { Ownership } from "../ownership"
 
 import { ClosureCaptor, ClosureParticipant } from "./ClosureSignal"
@@ -47,15 +46,8 @@ class Derivation<T> {
 }
 
 export class Signal<T> implements RefReadonly<T>, Observable<T>, Subscriptable<T> {
-  private static installedOwnership: Ownership | null = null
-
-  /** Hard lifetime root. Shared by every signal subclass. */
-  static get ownership(): Ownership {
-    return Signal.installedOwnership ??= new Ownership
-  }
-  static set ownership(value: Ownership) {
-    Signal.installedOwnership = value
-  }
+  /** Root subscription owner. Shared by every signal subclass. */
+  static readonly ownership: Ownership = new Ownership
 
   protected closureParticipant: ClosureParticipant | null = null
   protected messager: Messager<T> = new Messager<T>
@@ -126,8 +118,7 @@ export class Signal<T> implements RefReadonly<T>, Observable<T>, Subscriptable<T
 
   /** Invokes `callback` when `observable` updates. */
   subscribe(callback: (value: T) => void, options?: ObservableOptions): Unsubscribe {
-    return holdAmbient(this, callback, options, true)
-      ?? this.messager.subscribe(callback, { signal: options?.signal ?? Signal.ownership.current })
+    return this.messager.subscribe(callback, { signal: options?.signal ?? Signal.ownership.current })
   }
   [Symbol.subscribe](next: (value: T) => void, options?: ObservableOptions | { readonly signal: AbortSignal }): Unsubscribe {
     return this.subscribe(next, options)

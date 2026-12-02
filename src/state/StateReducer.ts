@@ -1,4 +1,3 @@
-import { currentLifespace, type LifespaceSource } from "@/ambient"
 import { Messager } from "@/Messages"
 import { Signal } from "@/signal/Signal"
 import { AccessorGet, Observable, ObservableOptions, Subscriptable, Unsubscribe } from "@/types"
@@ -86,15 +85,6 @@ export class StateReducer<A = void, S = unknown> implements AccessorGet<S>, Obse
    * equal. The listener runs after the state has been updated.
    */
   onAction(listener: (action: A) => void, options?: ObservableOptions): Unsubscribe {
-    const space = currentLifespace()
-    if (space != null) {
-      const source: LifespaceSource<A> = {
-        subscribe: (next, sourceOptions) => this.actions.subscribe(next, { signal: sourceOptions?.signal })
-      }
-
-      return space.hold(source, listener, { replay: false, signal: options?.signal })
-    }
-
     return this.actions.subscribe(listener, { signal: options?.signal ?? Signal.ownership.current })
   }
 

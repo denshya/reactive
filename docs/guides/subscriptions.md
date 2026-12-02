@@ -6,7 +6,7 @@ sidebar_position: 5
 
 A subscription is a resource. It stays active until you release it. The library cannot know when you are done with it, so you pass an owner.
 
-This guide assumes `State`, `StateArray`, `StateReadonly`, `Ownership` and `Lifespace` are imported from `@denshya/reactive`.
+This guide assumes `State`, `StateArray` and `StateReadonly` are imported from `@denshya/reactive`.
 
 ## Own a subscription with a signal
 
@@ -51,11 +51,9 @@ The callback runs with the current value, then on every update.
 
 Older code may use `subscribeImmediate`. It is a deprecated alias for `subscribeAndRun`.
 
-## Own a scope with `Ownership`
+## Own a scope with `State.ownership`
 
-`Ownership` is the hard lifetime. It aborts once and never revives.
-
-`State.ownership` is installed internally, so there is always a root.
+`State.ownership` installs an ambient owner for subscriptions created in a synchronous block. It is the same object as `Signal.ownership`.
 
 ```ts
 type Language = "en" | "ru"
@@ -84,29 +82,47 @@ controller.abort()
 
 `delegate` installs an ambient owner for the synchronous block and restores the previous one on exit. It does not abort the owner. The controller still decides when the subscriptions end.
 
-A child ownership aborts with its parent:
+A plain `{ }` block is a scope too, so you don't need a function. The owner applies only inside the braces:
 
 ```ts
-const page = new Ownership
-const panel = new Ownership(page)
+const controller = new AbortController()
 
-page.dispose() // The panel is aborted too.
+{
+  using _ = State.ownership.delegate(controller)
+
+  language.subscribe(applyDocumentLanguage) // Owned by `controller`.
+  language.subscribe(persistLanguage)       // Owned by `controller`.
+}
+
+language.subscribe(console.log) // No owner: the block has ended.
+
+controller.abort() // Releases the two subscriptions from the block.
 ```
 
-`Ownership.add` releases third-party work:
+Blocks nest. The inner owner applies inside the inner block, and the outer one applies again after it:
 
 ```ts
-const ownership = new Ownership
+const page = new AbortController()
+const dialog = new AbortController()
 
-ownership.add(() => socket.close())
-ownership.add(subscription)
+{
+  using _ = State.ownership.delegate(page)
+  language.subscribe(applyDocumentLanguage) // Owned by `page`.
+
+  {
+    using _ = State.ownership.delegate(dialog)
+    language.subscribe(persistLanguage) // Owned by `dialog`.
+  }
+
+  language.subscribe(console.log) // Owned by `page` again.
+}
 ```
 
 The effective owner is:
 
 1. An explicit `options.signal`.
-2. The ambient owner from `State.ownership.current`.
-3. The root ownership.
+2. The ambient owner from `State.ownership.delegate`.
+3. None. The subscription lives until you unsubscribe it.
 
 Keep ambient ownership to synchronous setup. A subscription created later needs an explicit owner.
 
@@ -143,91 +159,6 @@ const controller = new AbortController()
 const values = StateArray.from(source, { signal: controller.signal })
 ```
 
-## Suspend and resume with `Lifespace`
-
-`Ownership` answers "should this exist?". `Lifespace` answers "should this be connected right now?".
-
-`State.lifespace` is installed internally. Delegate a space around a setup block:
-
-```ts
-const visible = new State(true)
-const space = new Lifespace(visible, controller)
-
-using _ = State.lifespace.delegate(space)
-
-source.subscribe(render)
-```
-
-`space.suspend()` unsubscribes the work created in the space. `space.resume()` subscribes it again and replays the current value for state-like sources. Event signals are not replayed.
-
-The `active` state controls the space. Setting it to `false` suspends, `true` resumes.
-
-```ts
-visible.set(false) // suspend
-visible.set(true)  // resume
-```
-
-`space.hold` registers a third-party source explicitly:
-
-```ts
-space.hold(source, render, { replay: true })
-```
-
-`hold` options:
-
-- `replay` calls the listener with `source.get()` after a resume. It needs a source with `get`.
-- `signal` is the hard owner of the underlying subscription. It defaults to the space owner.
-
-`hold` returns an `Unsubscribe` that removes the registration for good.
-
-Every subscription created in a space is revivable. `State.capture`, `State.combine`, `StateArray.from` and the state classes register with the active space. Their output freezes while the space is suspended and catches up on resume.
-
-### Creating a space
-
-```ts
-new Lifespace()                         // Active, no owner.
-new Lifespace(false)                    // Starts suspended.
-new Lifespace(visible, controller)      // Follows `visible`, owned by `controller`.
-```
-
-The first argument is a `State<boolean>` or a plain boolean, and it defaults to `true`. The space exposes it as `space.active`. The second argument is any `Owner`, meaning an object with a `signal`.
-
-### Disposing a space
-
-A space is hard-owned by an `Ownership`. Disposing the owner disposes the space. Suspending never aborts the owner.
-
-`space.signal` is the abort signal of that ownership. `space.dispose()` releases every registration permanently and aborts `space.signal`. A space is `Disposable`, so `using` works too:
-
-```ts
-{
-  using space = new Lifespace(visible)
-  using _ = State.lifespace.delegate(space)
-
-  source.subscribe(render)
-} // Disposed here.
-```
-
-After disposal, `suspend`, `resume` and `hold` do nothing.
-
-### Keep work running while a space is suspended
-
-There is no per-subscription opt-out. Subscriptions register with the innermost delegated space. To keep some work running, such as persistence or logging, delegate a space that is never suspended around it:
-
-```ts
-const alwaysOn = new Lifespace(true, controller)
-
-using _ = State.lifespace.delegate(viewSpace)
-
-source.subscribe(render) // Pauses with `viewSpace`.
-
-{
-  using _ = State.lifespace.delegate(alwaysOn)
-  source.subscribe(persist) // Keeps running.
-}
-```
-
-You can also create that subscription outside any delegated space.
-
 ## Keep writes behind a read-only boundary
 
 `StateReadonly<T>` is the read surface of a state. It keeps `get` and `subscribe` and drops `set`.
@@ -251,7 +182,6 @@ The controller owns the writable state. Consumers receive `language` and can cal
 
 - Give every long-lived subscription an owner.
 - Use `State.ownership.delegate` for synchronous setup blocks with several subscriptions.
-- Use `State.lifespace.delegate` for views that can be hidden and shown again.
 - Do not rely on ambient scopes for callbacks that run later.
 - Use `StateReadonly` at consumer boundaries.
 - Keep the writable state private when callers must not change it.

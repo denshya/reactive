@@ -1,4 +1,3 @@
-import { currentLifespace, type LifespaceSource } from "@/ambient"
 import { Messager } from "@/Messages"
 import { Signal } from "@/signal/Signal"
 import { ObservableOptions, Subscriptable, Unsubscribe } from "@/types"
@@ -28,22 +27,12 @@ export class StateMap<K, V> extends Map<K, V> implements Subscriptable<Map<K, V>
   }
 
   subscribe(listener: (value: Map<K, V>) => void, options?: ObservableOptions): Unsubscribe {
-    const space = currentLifespace()
-    if (space != null) {
-      const source: LifespaceSource<Map<K, V>> = {
-        get: () => new Map(this),
-        subscribe: (next, sourceOptions) => this.messager.subscribe(next, { signal: sourceOptions?.signal })
-      }
-
-      return space.hold(source, listener, { replay: true, signal: options?.signal })
-    }
-
     return this.messager.subscribe(listener, { signal: options?.signal ?? Signal.ownership.current })
   }
   /** Subscribes to updates and calls the `listener` with the current map. */
   subscribeAndRun(listener: (value: Map<K, V>) => void, options?: ObservableOptions): Unsubscribe {
     const signal = options?.signal ?? Signal.ownership.current
-    if (signal.aborted !== true) listener(this)
+    if (signal?.aborted !== true) listener(this)
 
     return this.subscribe(listener, options)
   }
